@@ -1,5 +1,6 @@
 import { Fragment, useState, type ReactNode } from "react";
 import { Modal } from "./Dialogs";
+import { RELEASES_URL } from "./updates";
 import { releases, type Release } from "./releaseNotes";
 
 // **bold** and `code` are the only inline styles the changelog uses.
@@ -19,17 +20,19 @@ function ChangeList({ release }: { release: Release }) {
 export function ChangelogDialog({ upgradeNotes, onClose }: { upgradeNotes?: Release[]; onClose: () => void }) {
   const [page, setPage] = useState(0);
   const pages = Math.ceil(releases.length / PAGE_SIZE);
+  const visible = releases.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
   return (
     <Modal title="What's new" onClose={onClose}>
       <div className="changelog">
+        {!upgradeNotes && visible.some(r => r.project === "Folio") && <p>Folio entries are from the original project.</p>}
         {upgradeNotes ? upgradeNotes.map((r) => (
           <section key={r.version}>
-            <h3>Folio {r.version}</h3>
+            <h3>{r.project} {r.version}</h3>
             <ChangeList release={r} />
           </section>
-        )) : releases.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE).map((r, i) => (
-          <details key={r.version} open={i === 0}>
-            <summary>Folio {r.version}</summary>
+        )) : visible.map((r, i) => (
+          <details key={r.project + r.version} open={i === 0}>
+            <summary>{r.project} {r.version}</summary>
             <ChangeList release={r} />
           </details>
         ))}
@@ -43,7 +46,7 @@ export function ChangelogDialog({ upgradeNotes, onClose }: { upgradeNotes?: Rele
           <span aria-live="polite">Page {page + 1} of {pages}</span>
           <button className="btn ghost" disabled={page + 1 >= pages} onClick={() => setPage(page + 1)}>Older releases</button>
         </nav>
-        <a href="https://github.com/Forward-Future/folio-releases/releases" target="_blank" rel="noreferrer">View releases on GitHub</a>
+        <a href={RELEASES_URL} target="_blank" rel="noreferrer">View releases on GitHub</a>
       </footer>}
     </Modal>
   );

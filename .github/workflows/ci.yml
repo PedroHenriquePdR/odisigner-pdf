@@ -42,7 +42,7 @@ jobs:
       - run: npm run build:certsign
       - name: Sign a PDF with a generated identity in the system certificate store
         env:
-          FOLIO_TEST_SIGNING_IDENTITY: "1"
+          ODISIGNER_TEST_SIGNING_IDENTITY: "1"
         run: node --test scripts/test-certificate-nss.cjs
       # Everything, not --omit=dev: the libraries bundled into the app (pdf.js, KaTeX, the Markdown and OCR
       # code) and Electron itself are devDependencies here, so leaving them out audits almost nothing that ships.
@@ -50,19 +50,23 @@ jobs:
       - run: npm test
       - run: npm run test:chat-math
       - run: npm run test:thumbnails
-      - run: node --test scripts/test-word-files.cjs scripts/test-network-security.cjs scripts/test-release-build.mjs scripts/test-claude-path.cjs
+      - run: node --test scripts/test-word-files.cjs scripts/test-network-security.cjs scripts/test-release-build.mjs scripts/test-claude-path.cjs scripts/test-update-status.cjs
       - run: node --test scripts/test-link-history.mjs scripts/test-text-direction.mjs
       - run: node --test scripts/test-openrouter.cjs scripts/test-custom-endpoint.cjs
       - run: npm run build
+      - name: Verify Windows file associations and update handoff
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./scripts/test-windows-installer.ps1
       - name: Verify the universal macOS certificate signer
         if: runner.os == 'macOS' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && startsWith(github.ref, 'refs/heads/ci/')
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
         run: |
-          output=$(mktemp -d "$RUNNER_TEMP/folio-ci-universal.XXXXXX")
+          output=$(mktemp -d "$RUNNER_TEMP/odisigner-pdf-ci-universal.XXXXXX")
           npx --no-install electron-builder --mac --universal --dir --publish never -c.directories.output="$output"
-          bundle="$output/mac-universal/Folio.app"
-          signer="$bundle/Contents/Resources/certsign/folio-certsign"
+          bundle="$output/mac-universal/Odisigner PDF.app"
+          signer="$bundle/Contents/Resources/certsign/odisigner-certsign"
           lipo -verify_arch x86_64 arm64 "$signer"
           node scripts/build-certificate-signer.mjs --check "$signer"
           codesign --verify --deep --verbose=2 "$bundle"
@@ -73,16 +77,16 @@ jobs:
       - name: Smoke test (Linux, virtual display)
         if: runner.os == 'Linux'
         run: |
-          # Ubuntu 24.04 restricts the user namespaces Chromium's sandbox needs; installed Folio packages
+          # Ubuntu 24.04 restricts the user namespaces Chromium's sandbox needs; installed Odisigner PDF packages
           # ship an AppArmor profile for this, but the development Electron binary doesn't.
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           npx --no-install playwright-core install ffmpeg
           xvfb-run -a npm run test:reader-security
-          FOLIO_PRINT_VIDEO=1 FOLIO_LINK_VIDEO=1 xvfb-run -a npm run smoke
+          ODISIGNER_PRINT_VIDEO=1 ODISIGNER_LINK_VIDEO=1 xvfb-run -a npm run smoke
       - name: Reader security regressions
         if: runner.os != 'Linux'
         env:
-          FOLIO_TEST_CLIENT_IDENTITY: ${{ runner.os == 'Windows' && '1' || '0' }}
+          ODISIGNER_TEST_CLIENT_IDENTITY: ${{ runner.os == 'Windows' && '1' || '0' }}
         run: npm run test:reader-security
       - name: Smoke test
         if: runner.os != 'Linux'

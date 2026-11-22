@@ -1,9 +1,9 @@
-// Publish a new Folio version for Windows, macOS, and Linux:
-//   1. bump the version and tag it, then push the source and tag to Forward-Future/folio;
+// Publish a new Odisigner PDF version for Windows, macOS, and Linux:
+//   1. bump the version and tag it, then push the source and tag to PedroHenriquePdR/odisigner-pdf;
 //   2. the "Release build" workflow (.github/workflows/release-build.yml) builds and checks the installers
 //      for every platform on GitHub Actions;
-//   3. this script downloads them and publishes a release on Forward-Future/folio-releases.
-// Installed copies pick the update up automatically (electron-updater reads latest*.yml from the release).
+//   3. this script downloads them and publishes a release on PedroHenriquePdR/odisigner-pdf.
+// The desktop updater reads latest*.yml from the release. Portable and Debian packages are updated manually.
 //
 //   npm run release                      # 1.0.0 -> 1.0.1
 //   npm run release -- minor             # 1.0.0 -> 1.1.0
@@ -16,13 +16,13 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { checkRelease, RELEASES_REPO } from "./check-release.mjs";
-import { artifactIds, releaseFiles, selectBuild, successfulAttempt, verifyReleaseTag, SOURCE_REPO, WORKFLOW } from "./release-build.mjs";
+import { artifactIds, releaseFiles, selectBuild, successfulAttempt, verifyReleaseTag, verifySourceRemote, SOURCE_REPO, WORKFLOW } from "./release-build.mjs";
 
 const args = process.argv.slice(2);
 const notesAt = args.indexOf("--notes");
 const notes = notesAt >= 0 ? args[notesAt + 1] : "";
 const publishOnly = args.includes("--publish-only");
-const bump = args.find((a, i) => !a.startsWith("--") && i !== notesAt + 1) || "patch";
+const bump = args.find((a, i) => !a.startsWith("--") && (notesAt < 0 || i !== notesAt + 1)) || "patch";
 if (!/^(patch|minor|major|\d+\.\d+\.\d+)$/.test(bump)) {
   console.error(`Unknown version bump "${bump}". Use patch, minor, major, or an exact version like 2.0.0.`);
   process.exit(1);
@@ -39,6 +39,9 @@ const git = (...args) => execFileSync("git", args, { env, encoding: "utf8" }).tr
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 if (!publishOnly) {
+  for (const mode of [[], ["--push"]]) {
+    for (const url of git("remote", "get-url", ...mode, "--all", "origin").split(/\r?\n/)) verifySourceRemote(url);
+  }
   if (execSync("git status --porcelain").toString().trim()) {
     console.error("Commit or stash your changes first — a release is built from committed code.");
     process.exit(1);
@@ -48,7 +51,7 @@ if (!publishOnly) {
   run("git fetch --quiet origin main");
   if (execSync("git rev-parse HEAD").toString().trim() !== execSync("git rev-parse origin/main").toString().trim()) {
     console.error("This checkout isn't at the latest main. Merge your work into main, then release from it, for example:\n"
-      + "  git worktree add ../folio-release origin/main && cd ../folio-release && npm run release");
+      + "  git worktree add ../odisigner-pdf-release origin/main && cd ../odisigner-pdf-release && npm run release");
     process.exit(1);
   }
   run(`npm version ${bump} -m "Release v%s"`);
@@ -93,14 +96,15 @@ const getArtifactIds = () => artifactIds(api(`actions/runs/${runId}/artifacts?pe
 const ids = getArtifactIds();
 
 const body = [
-  notes || `Folio ${version}.`,
+  notes || `Odisigner PDF ${version}.`,
   "",
-  "## Download",
-  "- **Windows:** **Folio-Setup.exe** (updates itself), or **Folio-Portable.exe** to run without installing.",
-  "- **macOS:** **Folio-mac.dmg** (Apple Silicon and Intel). Developer ID builds update automatically. For ad-hoc builds, see the first-launch instructions in the [README](https://github.com/Forward-Future/folio#download).",
-  "- **Linux:** **Folio-linux-amd64.deb** for Ubuntu/Debian (after that, updates arrive with your system updates), or **Folio-linux-x86_64.AppImage** (updates itself) for other distributions.",
+  "## Downloads",
+  "",
+  "- **Windows** — O instalador **Odisigner-PDF-Setup.exe** recebe atualizações automáticas. O **Odisigner-PDF-Portable.exe** permite executar o aplicativo sem instalar.",
+  `- **macOS** — O **Odisigner-PDF-mac.dmg** funciona em Apple Silicon e Intel. As versões assinadas com Developer ID recebem atualizações automáticas. Consulte as instruções de primeira abertura no [README](https://github.com/${SOURCE_REPO}#readme).`,
+  "- **Linux** — Em Debian e Ubuntu, baixe **Odisigner-PDF-linux-amd64.deb** a cada atualização. O **Odisigner-PDF-linux-x86_64.AppImage** recebe atualizações automáticas.",
 ].join("\n");
-const folder = mkdtempSync(path.join(tmpdir(), "folio-release-"));
+const folder = mkdtempSync(path.join(tmpdir(), "odisigner-pdf-release-"));
 try {
   gh(["run", "download", String(runId), "--repo", SOURCE_REPO, "--dir", folder], { stdio: "inherit" });
   const files = releaseFiles(folder);
@@ -108,7 +112,7 @@ try {
   writeFileSync(notesFile, body);
   verifyReleaseTag(api, tag, tagObject, commit);
   if (successfulAttempt(findBuild(), runId) !== attempt || getArtifactIds() !== ids) throw new Error("The build changed during download. Run --publish-only again.");
-  gh(["release", "create", tag, "--repo", RELEASES_REPO, "--title", `Folio ${version}`, "--notes-file", notesFile, ...files], { stdio: "inherit" });
+  gh(["release", "create", tag, "--verify-tag", "--repo", RELEASES_REPO, "--title", `Odisigner PDF ${version}`, "--notes-file", notesFile, ...files], { stdio: "inherit" });
 } finally {
   rmSync(folder, { recursive: true, force: true });
 }
@@ -120,5 +124,5 @@ if (problems.length) {
   process.exit(1);
 }
 
-console.log(`\nFolio ${version} is live for Windows, macOS, and Linux: https://github.com/${RELEASES_REPO}/releases/tag/${tag}`);
-console.log("Installed copies will see it within a few hours (or on next launch).");
+console.log(`\nOdisigner PDF ${version} is live for Windows, macOS, and Linux: https://github.com/${RELEASES_REPO}/releases/tag/${tag}`);
+console.log("Desktop installations that support update checks will see it within a few hours or on next launch.");

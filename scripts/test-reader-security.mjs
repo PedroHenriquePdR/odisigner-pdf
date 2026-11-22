@@ -1,6 +1,6 @@
 // Exercises the upgraded IndexedDB, import paths and viewer in an off-screen Electron window.
 import assert from "node:assert/strict";
-import { mkdtempSync, realpathSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
@@ -11,7 +11,11 @@ import { createServer } from "vite";
 import prompts from "../electron/ai-prompt.cjs";
 
 const root = path.resolve(import.meta.dirname, "..");
-const profile = mkdtempSync(path.join(os.tmpdir(), "folio-reader-test-"));
+const sandbox = mkdtempSync(path.join(os.tmpdir(), "odisigner-"));
+const profile = path.join(sandbox, "profile");
+const upstreamProfile = path.join(sandbox, "Folio");
+const upstreamPrompt = path.join(sandbox, "folio-claude-a1B2c3", "system.txt");
+const stalePrompt = path.join(profile, "ai", "claude-Z9y8X7", "system.txt");
 const server = await createServer({ root, logLevel: "error", server: { host: "127.0.0.1", port: 0,
   fs: { allow: [root, realpathSync(path.join(root, "node_modules"))] } },
   plugins: [{ name: "seed-legacy-database", configureServer(server) {
@@ -46,13 +50,30 @@ let app;
 try {
   await server.listen();
   const origin = `http://127.0.0.1:${server.httpServer.address().port}`;
-  const env = { ...process.env, FOLIO_DEV_URL: origin, FOLIO_TEST_HIDDEN: "1", FOLIO_TEST_USER_DATA: profile };
+  // The two products have different preferences. Only our own stale prompt belongs to this launch.
+  mkdirSync(upstreamProfile);
+  writeFileSync(path.join(upstreamProfile, "update-settings.json"), JSON.stringify({ enabled: false }));
+  for (const file of [upstreamPrompt, stalePrompt]) {
+    mkdirSync(path.dirname(file), { recursive: true });
+    writeFileSync(file, "fixture prompt");
+  }
+  const env = { ...process.env, TMPDIR: sandbox, TEMP: sandbox, TMP: sandbox, FOLIO_TEST_USER_DATA: upstreamProfile,
+    ODISIGNER_DEV_URL: origin, ODISIGNER_TEST_HIDDEN: "1", ODISIGNER_TEST_USER_DATA: profile };
   delete env.ELECTRON_RUN_AS_NODE;
   app = await electron.launch({ executablePath: electronPath(env), env,
     args: [root, "--mute-audio", ...(process.platform === "linux" && process.getuid?.() === 0 ? ["--no-sandbox"] : [])] });
   let page = await app.firstWindow();
   assert.ok(await app.evaluate(({ app }) => app.commandLine.hasSwitch("mute-audio")));
   await page.waitForFunction(() => document.title === "Seed database");
+  const paths = await app.evaluate(({ app }) => ({ name: app.getName(), profile: app.getPath("userData"), storage: app.getPath("sessionData") }));
+  assert.equal(paths.name, "Odisigner PDF");
+  assert.equal(realpathSync(paths.profile), realpathSync(profile));
+  assert.equal(realpathSync(paths.storage), realpathSync(profile));
+  assert.equal(await page.evaluate(() => window.folioDesktop.getAutoUpdateEnabled()), true);
+  assert.equal(readFileSync(upstreamPrompt, "utf8"), "fixture prompt");
+  assert.equal(existsSync(stalePrompt), false);
+  console.log("ok  separate desktop profile, browser storage, update preferences and temporary prompts");
+
   const red = pdf("1 0 0"), blue = pdf("0 0 1");
   assert.equal(red.length, blue.length);
 
@@ -66,7 +87,7 @@ try {
       new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)), b => b.toString(16).padStart(2, "0")).join("") + ":" + size;
     const smallId = await legacyDigest(data, data.length);
     const sampled = await legacyDigest(large.slice(1), large.length);
-    const request = indexedDB.open("folio", 3);
+    const request = indexedDB.open("odisigner-pdf", 3);
     request.onupgradeneeded = () => {
       const db = request.result;
       const cards = db.createObjectStore("recent", { keyPath: "id" });
@@ -81,7 +102,7 @@ try {
     };
     await new Promise((resolve, reject) => { request.onsuccess = resolve; request.onerror = reject; });
     request.result.close();
-    localStorage.setItem("folio:active-document", "shared.pdf:" + data.length);
+    localStorage.setItem("odisigner-pdf:active-document", "shared.pdf:" + data.length);
     const [card] = await recent.listRecent();
     const a = await recent.contentKey(large), b = await recent.contentKey(other);
     const oldNotes = await recent.getNotes(a), oldChat = await recent.getAiHistory(a);
@@ -303,5 +324,5 @@ try {
 } finally {
   await app?.close();
   await server.close();
-  rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  rmSync(sandbox, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
 }

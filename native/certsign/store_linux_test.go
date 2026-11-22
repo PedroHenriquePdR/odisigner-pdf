@@ -18,7 +18,7 @@ import (
 )
 
 func TestNativeNSSProcess(t *testing.T) {
-	if root := os.Getenv("FOLIO_NSS_TEST_CHILD"); root != "" {
+	if root := os.Getenv("ODISIGNER_NSS_TEST_CHILD"); root != "" {
 		if !filepath.IsAbs(root) || os.Getenv("HOME") != filepath.Join(root, "synthetic-home") || os.Getenv("XDG_DATA_HOME") != filepath.Join(root, "synthetic-data") {
 			t.Fatal("fixture subprocess requires its own home and data directory")
 		}
@@ -42,7 +42,7 @@ func TestNativeNSSProcess(t *testing.T) {
 	call := func(input io.Reader) testReply {
 		t.Helper()
 		cmd := exec.Command(os.Args[0], "-test.run=^TestNativeNSSProcess$")
-		cmd.Env = append(os.Environ(), "HOME="+home, "XDG_DATA_HOME="+xdg, "FOLIO_NSS_TEST_CHILD="+fixtures)
+		cmd.Env = append(os.Environ(), "HOME="+home, "XDG_DATA_HOME="+xdg, "ODISIGNER_NSS_TEST_CHILD="+fixtures)
 		cmd.Stdin = input
 		var stdout, stderr bytes.Buffer
 		cmd.Stdout, cmd.Stderr = &stdout, &stderr

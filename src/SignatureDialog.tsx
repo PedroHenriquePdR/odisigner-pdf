@@ -141,7 +141,7 @@ export function SignatureDialog({ pdf, pageNumber, targets, onApprove, onClose }
     try {
       await onApprove(signature, rect);
       if (remember) {
-        try { localStorage.setItem("folio:signature", JSON.stringify(signature)); }
+        try { localStorage.setItem("odisigner-pdf:signature", JSON.stringify(signature)); }
         catch { setError("Signature added, but couldn't remember it on this device. Close to continue."); setBusy(false); return; }
       }
       onClose();

@@ -59,6 +59,8 @@ import { LinkHistory, type HistoryState } from "./linkHistory";
 
 type Tool = "select" | "highlight" | "ink" | "freetext";
 
+const SAMPLE_NAME = "Odisigner PDF sample.pdf";
+
 const TOOL_MODES: Record<Tool, number> = {
   select: AnnotationEditorType.NONE,
   highlight: AnnotationEditorType.HIGHLIGHT,
@@ -200,22 +202,22 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
   const [loading, setLoading] = useState(false);
   const [page, setPage] = useState(1);
   const [textStatus, setTextStatus] = useState<string | null>(null);
-  const [scanLanguages, setScanLanguages] = useState(() => scanLanguagesFrom(readSetting("folio:scan-language")));
+  const [scanLanguages, setScanLanguages] = useState(() => scanLanguagesFrom(readSetting("odisigner-pdf:scan-language")));
   const [pageInput, setPageInput] = useState("1");
   const [numPages, setNumPages] = useState(0);
   const [scale, setScale] = useState(1);
-  const [wheelPaging, setWheelPaging] = useState(() => readSetting("folio:wheel-paging") === "1");
+  const [wheelPaging, setWheelPaging] = useState(() => readSetting("odisigner-pdf:wheel-paging") === "1");
   const wheelPagingRef = useRef(wheelPaging);
   wheelPagingRef.current = wheelPaging;
   const [rotation, setRotation] = useState(0);
-  const [sidebar, setSidebar] = useState(() => readSetting("folio:sidebar") !== "0" && window.innerWidth > 760);
+  const [sidebar, setSidebar] = useState(() => readSetting("odisigner-pdf:sidebar") !== "0" && window.innerWidth > 760);
   const [searchOpen, setSearchOpen] = useState(false);
   const [find, setFind] = useState<FindResult>({ current: 0, total: 0, state: null });
   const [theme, setTheme] = useState(document.documentElement.dataset.theme || "light");
-  const [spread, setSpread] = useState(() => readSetting("folio:spread") === "1");
+  const [spread, setSpread] = useState(() => readSetting("odisigner-pdf:spread") === "1");
   const spreadRef = useRef(spread);
   spreadRef.current = spread;
-  const [night, setNight] = useState(() => readSetting("folio:night") === "1");
+  const [night, setNight] = useState(() => readSetting("odisigner-pdf:night") === "1");
   const [tool, setTool] = useState<Tool>("select");
   const [drawTool, setDrawTool] = useState<"Pen" | Shape>("Pen");
   const [colors, setColors] = useState<Partial<Record<Tool, string>>>({
@@ -530,7 +532,7 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
         setPending(null);
         setSearchOpen(false);
         setFind({ current: 0, total: 0, state: null });
-        document.title = `${name} — Folio`;
+        document.title = `${name} — Odisigner PDF`;
 
         setLoading(false);
         // Password-protected documents stay out of Recent: it would keep their bytes and a page-1
@@ -655,7 +657,7 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
     try {
       const res = await fetch(`${import.meta.env.BASE_URL}sample.pdf`, { signal });
       const data = await readPdfResponse(res, signal);
-      if (!signal.aborted) await openBytes("Folio sample.pdf", data, undefined, signal);
+      if (!signal.aborted) await openBytes(SAMPLE_NAME, data, undefined, signal);
     } catch {
       if (!signal.aborted) { setLoading(false); tabs.failed(tabKey); setError("Couldn't open the sample document."); }
     }
@@ -697,7 +699,7 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
     const v = viewerRef.current!;
     const next = !spread;
     setSpread(next);
-    writeSetting("folio:spread", next ? "1" : "0");
+    writeSetting("odisigner-pdf:spread", next ? "1" : "0");
     if (!v.pdfDocument) return;
     const value = v.currentScaleValue;
     v.spreadMode = next ? SpreadMode.ODD : SpreadMode.NONE;
@@ -1145,12 +1147,12 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
   }, [tabs, tabKey, openBytes, openBlob, openSample, openUrl, beginOpen, flash]);
   useEffect(() => {
     const sync = (event: StorageEvent) => {
-      if (event.key === "folio:theme" && (event.newValue === "light" || event.newValue === "dark")) {
+      if (event.key === "odisigner-pdf:theme" && (event.newValue === "light" || event.newValue === "dark")) {
         document.documentElement.dataset.theme = event.newValue; setTheme(event.newValue);
       }
-      if (event.key === "folio:night") setNight(event.newValue === "1");
-      if (event.key === "folio:wheel-paging") setWheelPaging(event.newValue === "1");
-      if (event.key === "folio:scan-language" || event.key === null) setScanLanguages(scanLanguagesFrom(event.newValue));
+      if (event.key === "odisigner-pdf:night") setNight(event.newValue === "1");
+      if (event.key === "odisigner-pdf:wheel-paging") setWheelPaging(event.newValue === "1");
+      if (event.key === "odisigner-pdf:scan-language" || event.key === null) setScanLanguages(scanLanguagesFrom(event.newValue));
     };
     window.addEventListener("storage", sync);
     return () => window.removeEventListener("storage", sync);
@@ -1163,7 +1165,7 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
 
   const setThemeTo = (next: "light" | "dark") => {
     document.documentElement.dataset.theme = next;
-    writeSetting("folio:theme", next);
+    writeSetting("odisigner-pdf:theme", next);
     setTheme(next);
   };
 
@@ -1185,9 +1187,9 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
     return () => document.removeEventListener("fullscreenchange", onFs);
   }, []);
 
-  useEffect(() => { writeSetting("folio:sidebar", sidebar ? "1" : "0"); }, [sidebar]);
+  useEffect(() => { writeSetting("odisigner-pdf:sidebar", sidebar ? "1" : "0"); }, [sidebar]);
   const setNightTo = (next: boolean) => {
-    if (!writeSetting("folio:night", next ? "1" : "0")) flash("PDF dark mode changed, but couldn't save the preference.");
+    if (!writeSetting("odisigner-pdf:night", next ? "1" : "0")) flash("PDF dark mode changed, but couldn't save the preference.");
     setNight(next);
   };
 
@@ -1407,9 +1409,9 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
     >
       <header className="topbar" ref={headerRef}>
         <div className="topbar-left">
-          <button className="brand" onClick={doc ? () => tabs.library() : undefined} title={doc ? "Back to library" : "Folio"}>
+          <button className="brand" onClick={doc ? () => tabs.library() : undefined} title={doc ? "Back to library" : "Odisigner PDF"}>
             <span className="brand-mark" />
-            <span className="brand-name">Folio</span>
+            <span className="brand-name">Odisigner PDF</span>
           </button>
           {doc && (
             <>
@@ -1488,7 +1490,7 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
                 : []),
               { kind: "action", icon: "settings", label: "Settings", shortcut: keys("Ctrl ,"), onSelect: () => setDialog("settings") },
               { kind: "action", icon: "keyboard", label: "Keyboard shortcuts", shortcut: "?", onSelect: () => setDialog("shortcuts") },
-              { kind: "action", icon: "info", label: "About Folio", onSelect: () => setDialog("about") },
+              { kind: "action", icon: "info", label: "About Odisigner PDF", onSelect: () => setDialog("about") },
             ]}
           />
         </div>
@@ -1720,7 +1722,7 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
       </div>
 
       {!doc && <Welcome active={active} onPick={pickFile} onOpenUrl={() => openUrlDialog()} onOpenRecent={file => tabs.open([{ kind: "blob", name: file.name, blob: file.data, recentId: file.id }])}
-        onSample={() => tabs.open([{ kind: "sample", name: "Folio sample.pdf" }])} loading={loading} />}
+        onSample={() => tabs.open([{ kind: "sample", name: SAMPLE_NAME }])} loading={loading} />}
 
       {loading && doc && <div className="loading-bar" />}
 
@@ -1762,12 +1764,12 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
         theme={theme} onTheme={setThemeTo} night={night} onNight={setNightTo}
         scanLanguages={scanLanguages} onScanLanguages={next => {
           setScanLanguages(next);
-          try { localStorage.setItem("folio:scan-language", next.join("+")); }
+          try { localStorage.setItem("odisigner-pdf:scan-language", next.join("+")); }
           catch { flash("Scan languages changed, but couldn't save the preference."); }
         }}
         wheelPaging={wheelPaging} onWheelPaging={(next) => {
           setWheelPaging(next);
-          try { localStorage.setItem("folio:wheel-paging", next ? "1" : "0"); }
+          try { localStorage.setItem("odisigner-pdf:wheel-paging", next ? "1" : "0"); }
           catch { flash("Page scrolling changed, but couldn't save the preference."); }
         }}
         onOpenChangelog={() => setDialog("changelog")} onClose={() => setDialog(null)} />}
@@ -1790,7 +1792,7 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
       {updateVersion && (
         <div className="update-card" role="status">
           <div>
-            <strong>Folio {updateVersion} is ready</strong>
+            <strong>Odisigner PDF {updateVersion} is ready</strong>
             <span>Restart to update. Installation on close follows your auto-update setting.</span>
           </div>
           <button

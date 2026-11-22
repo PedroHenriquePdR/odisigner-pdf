@@ -1,5 +1,5 @@
 # Daily safety net: makes sure the latest release carries every platform's installers and that all update
-# feeds (Windows, macOS, Linux AppImage, apt) offer the same version. Opens an issue if anything is off.
+# feeds (Windows, macOS, Linux AppImage) offer the same version. Opens an issue if anything is off.
 name: Release check
 
 on:
@@ -13,6 +13,7 @@ permissions:
 
 jobs:
   check:
+    if: github.repository == 'PedroHenriquePdR/odisigner-pdf'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -28,11 +29,11 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: node scripts/check-release.mjs 2>&1 | tee result.txt
       - name: Open an issue
-        if: failure()
+        if: failure() && steps.check.outcome == 'failure'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          title="Latest Folio release is incomplete for some platforms"
+          title="Latest Odisigner PDF release is incomplete for some platforms"
           body="$(cat result.txt)
 
           Found by the daily Release check workflow: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}.

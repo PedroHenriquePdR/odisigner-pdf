@@ -1,5 +1,5 @@
-// Word documents (.doc, .docx) are converted to PDF before Folio opens them. The best converter on the computer
-// wins: Microsoft Word (Windows), then LibreOffice (any platform), then Folio's own, which lays the text, tables,
+// Word documents (.doc, .docx) are converted to PDF before Odisigner PDF opens them. The best converter on the computer
+// wins: Microsoft Word (Windows), then LibreOffice (any platform), then Odisigner PDF's own, which lays the text, tables,
 // and images out in a hidden window and prints them (.docx everywhere; .doc on macOS, through textutil).
 const { app, BrowserWindow, session, utilityProcess } = require("electron");
 const { execFile } = require("node:child_process");
@@ -39,9 +39,9 @@ try {
   $word.Options.UpdateLinksAtPrint = $false
   $missing = [Type]::Missing
   # Keep Word's format, encoding and text-direction defaults. Open invisibly and suppress the encoding dialog.
-  $doc = $word.Documents.Open($env:FOLIO_SOURCE, $false, $true, $false, 'folio-no-password', 'folio-no-password',
-    $false, 'folio-no-password', 'folio-no-password', $missing, $missing, $false, $false, $missing, $true)
-  try { $doc.ExportAsFixedFormat($env:FOLIO_TARGET, 17, $false, 0, 0, 1, 1, 0, $true, $true, 1, $true, $true, $false) }
+  $doc = $word.Documents.Open($env:ODISIGNER_SOURCE, $false, $true, $false, 'odisigner-pdf-no-password', 'odisigner-pdf-no-password',
+    $false, 'odisigner-pdf-no-password', 'odisigner-pdf-no-password', $missing, $missing, $false, $false, $missing, $true)
+  try { $doc.ExportAsFixedFormat($env:ODISIGNER_TARGET, 17, $false, 0, 0, 1, 1, 0, $true, $true, 1, $true, $true, $false) }
   finally { $doc.Close(0) }
 } finally {
   try { $word.Options.UpdateLinksAtOpen = $linksOpen } catch {}
@@ -55,7 +55,7 @@ try {
 async function withWord(source, target) {
   // The paths travel in the environment, so no file name can break out of the script.
   await run(systemPowerShell(), ["-NoProfile", "-NonInteractive", "-Command", WORD_SCRIPT],
-    { cwd: path.dirname(source), env: { ...process.env, FOLIO_SOURCE: source, FOLIO_TARGET: target } });
+    { cwd: path.dirname(source), env: { ...process.env, ODISIGNER_SOURCE: source, ODISIGNER_TARGET: target } });
 }
 
 function libreOffice() {
@@ -87,7 +87,7 @@ async function withLibreOffice(soffice, source, dir) {
 }
 
 // The built-in converter reads a .docx in a utility process (docx-worker.cjs) and stops it if it takes too long or
-// grows past this: a few hundred kilobytes of .docx can unpack into more than Folio's memory.
+// grows past this: a few hundred kilobytes of .docx can unpack into more than Odisigner PDF's memory.
 const WORKER_MEMORY_LIMIT = 768 * 1024 ** 2;
 
 function runWorker(script, serviceName, data) {
@@ -127,7 +127,7 @@ async function printHtml(htmlFile) {
       return !!relative && !relative.startsWith("..") && !path.isAbsolute(relative);
     } catch { return false; }
   };
-  const ses = session.fromPartition(`folio-convert-${crypto.randomUUID()}`); // in-memory only
+  const ses = session.fromPartition(`odisigner-pdf-convert-${crypto.randomUUID()}`); // in-memory only
   ses.setPermissionRequestHandler((_contents, _permission, callback) => callback(false));
   ses.setPermissionCheckHandler(() => false);
   ses.on("will-download", (event) => event.preventDefault());
@@ -160,7 +160,7 @@ async function builtIn(source, dir, title) {
   await fs.promises.mkdir(htmlDir);
   const htmlFile = path.join(htmlDir, "document.html");
   if (/\.docx$/i.test(source)) {
-    await runWorker("docx-worker.cjs", "Folio Word converter", { source, output: htmlFile, title });
+    await runWorker("docx-worker.cjs", "Odisigner PDF Word converter", { source, output: htmlFile, title });
   } else if (process.platform === "darwin") {
     await run("/usr/bin/textutil", ["-format", "doc", "-convert", "html", "-output", htmlFile, source]);
     const text = (await readRegular(htmlFile, MAX_HTML_BYTES)).toString("utf8");
@@ -175,7 +175,7 @@ async function builtIn(source, dir, title) {
 
 // All converters receive the same private, size-bounded snapshot of the selected file.
 async function convertStaged(source, dir, title, log) {
-  const only = !app.isPackaged ? process.env.FOLIO_TEST_CONVERTER : undefined;
+  const only = !app.isPackaged ? process.env.ODISIGNER_TEST_CONVERTER : undefined;
   const failures = [];
   const started = Date.now();
   const fail = (converter, error) => {
@@ -197,7 +197,7 @@ async function convertStaged(source, dir, title, log) {
   }
   if (!only || only === "builtin") {
     try { return await builtIn(source, dir, title); }
-    catch (error) { fail("Folio", error); }
+    catch (error) { fail("Odisigner PDF", error); }
   }
   throw Object.assign(new Error(failures.join("\n")), { userMessage: "The document may be damaged or protected with a password." });
 }
@@ -217,7 +217,7 @@ async function convertDocument(file, log) {
       try {
         const ready = path.join(dir, "publish.pdf");
         await fs.promises.writeFile(ready, data, { flag: "wx", mode: 0o600 });
-        const { index } = await runWorker("word-publish.cjs", "Folio Word export", { location: staged.location, ready });
+        const { index } = await runWorker("word-publish.cjs", "Odisigner PDF Word export", { location: staged.location, ready });
         if (index) {
           const name = pdfName(staged.location.name, index);
           await rememberPdf(profile, staged, index, data).catch((error) => log(error.message));

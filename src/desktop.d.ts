@@ -1,5 +1,5 @@
 interface UpdateStatus {
-  state: "idle" | "unsupported" | "checking" | "latest" | "available" | "downloading" | "ready" | "error";
+  state: "idle" | "unsupported" | "checking" | "unpublished" | "latest" | "available" | "downloading" | "ready" | "error";
   version?: string;
   percent?: number;
   message?: string;
@@ -16,7 +16,7 @@ interface CertificateStore {
   cancel(requestId: string): Promise<boolean>;
 }
 
-// Present only when Folio runs as the desktop app (see electron/preload.cjs).
+// Present only in the Odisigner PDF desktop app (see electron/preload.cjs).
 interface FolioDesktop {
   certificates: CertificateStore;
   getPrinters(): Promise<{ name: string; displayName: string; isDefault: boolean }[]>;

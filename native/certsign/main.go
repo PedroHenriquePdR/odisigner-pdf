@@ -24,7 +24,7 @@ import (
 
 const (
 	headerLimit  = 16 << 10
-	contentLimit = 301 << 20 // Folio's 300 MiB limit plus the PDF signature revision.
+	contentLimit = 301 << 20 // Odisigner PDF's 300 MiB limit plus the PDF signature revision.
 	cmsLimit     = 32 << 10
 	outputLimit  = 1 << 20
 )

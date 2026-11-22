@@ -1,11 +1,21 @@
-// Folio desktop shell: one window, PDFs (and Word documents, converted) opened from Explorer / "Open with",
+// Odisigner PDF desktop shell: one window, PDFs (and Word documents, converted) opened from Explorer / "Open with",
 // files served over app://.
 const { app, BrowserWindow, protocol, net, ipcMain, dialog, shell, screen, session } = require("electron");
 const crypto = require("node:crypto");
 const path = require("node:path");
 const fs = require("node:fs");
 const { pathToFileURL } = require("node:url");
+// Electron derives the normal profile and key-store application name from package.json's productName.
+if (!app.isPackaged && process.env.ODISIGNER_TEST_USER_DATA) {
+  const profile = process.env.ODISIGNER_TEST_USER_DATA;
+  fs.mkdirSync(profile, { recursive: true, mode: 0o700 });
+  app.setPath("userData", profile);
+  app.setPath("sessionData", profile);
+}
+if (process.platform === "win32") app.setAppUserModelId("io.github.pedrohenriquepdr.odisignerpdf");
+
 const { autoUpdater } = require("electron-updater");
+const { RELEASES_PAGE, updateCheckFailure, updateError } = require("./update-status.cjs");
 const ai = require("./ai.cjs");
 const { captureWebpage } = require("./webpage.cjs");
 const { guardSession, resolveDestination } = require("./network.cjs");
@@ -16,9 +26,8 @@ const { registerCertificateSigning } = require("./certificate-signing.cjs");
 const { registerPrinting } = require("./printing.cjs");
 const { MAX_DOCUMENT_BYTES, checkDiskPath, readRegular } = require("./document-files.cjs");
 
-if (!app.isPackaged && process.env.FOLIO_TEST_USER_DATA) app.setPath("userData", process.env.FOLIO_TEST_USER_DATA);
 // Automated tests drive a window that never appears, so a local run doesn't take over the screen or focus.
-const TEST_HIDDEN = !app.isPackaged && process.env.FOLIO_TEST_HIDDEN === "1";
+const TEST_HIDDEN = !app.isPackaged && process.env.ODISIGNER_TEST_HIDDEN === "1";
 // macOS gives every ordinary app a Dock icon, whatever its windows do. An accessory app has none and can't come
 // forward by itself. The test scripts start a copy of Electron that is one from its first moment
 // (scripts/electron-path.mjs); this covers a hidden launch of the ordinary Electron, set right away because the Dock
@@ -26,10 +35,12 @@ const TEST_HIDDEN = !app.isPackaged && process.env.FOLIO_TEST_HIDDEN === "1";
 if (TEST_HIDDEN && process.platform === "darwin") app.setActivationPolicy("accessory");
 
 const DIST = path.join(__dirname, "..", "dist");
+const APP_HOST = "odisigner-pdf";
+const APP_BASE = `app://${APP_HOST}/`;
 // Development only (e.g. http://localhost:5173); ignored by installed builds.
-const DEV_URL = !app.isPackaged && process.env.FOLIO_DEV_URL ? new URL(process.env.FOLIO_DEV_URL).origin : null;
+const DEV_URL = !app.isPackaged && process.env.ODISIGNER_DEV_URL ? new URL(process.env.ODISIGNER_DEV_URL).origin : null;
 const isAppUrl = (url) => {
-  try { return url.startsWith("app://folio/") || (!!DEV_URL && new URL(url).origin === DEV_URL); } catch { return false; }
+  try { return url.startsWith(APP_BASE) || (!!DEV_URL && new URL(url).origin === DEV_URL); } catch { return false; }
 };
 
 // Sent as a response header on app:// (see csp.cjs). The page never needs the network here: PDFs are
@@ -51,7 +62,6 @@ const TITLEBAR = {
 
 const IS_MAC = process.platform === "darwin";
 const IS_LINUX = process.platform === "linux";
-const RELEASES_PAGE = "https://github.com/Forward-Future/folio-releases/releases/latest";
 
 protocol.registerSchemesAsPrivileged([
   { scheme: "app", privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } },
@@ -104,7 +114,7 @@ async function sendFile(file) {
 }
 
 // A Word document opens as a PDF, saved next to it ("Report.docx" gets "Report.pdf") so it's there to share
-// afterwards. A folder Folio can't write to (a read-only share) just means the PDF isn't kept.
+// afterwards. A folder Odisigner PDF can't write to (a read-only share) just means the PDF isn't kept.
 async function sendWordFile(file, target) {
   const send = (channel, payload) => { if (!target.isDestroyed()) target.webContents.send(channel, payload); };
   const original = path.basename(file);
@@ -125,7 +135,7 @@ function logConvert(msg) {
 }
 
 // ── Auto-update ──────────────────────────────────────────────────────
-// Installed copies check GitHub Releases (Forward-Future/folio-releases, see "publish" in package.json)
+// Installed copies check GitHub Releases (PedroHenriquePdR/odisigner-pdf, see "publish" in package.json)
 // on launch and every few hours, download new versions in the background, and install them on quit
 // or when the user clicks "Restart" in the update banner. Progress is shown on the home screen and
 // logged to update.log in the app's user-data folder.
@@ -166,8 +176,7 @@ function setUpdateStatus(status) {
 }
 
 async function checkForUpdates(manual = false) {
-  // Keep the reason (e.g. "system" for apt-managed copies) when a manual check finds updates unsupported.
-  if (!updatesEnabled) return setUpdateStatus(updateStatus.state === "unsupported" ? updateStatus : { state: "unsupported" });
+  if (!updatesEnabled) return setUpdateStatus({ state: "unsupported" });
   if ((!manual && !automaticUpdates) || updateReady || activeUpdate) return;
   const operation = { manual, token: null };
   activeUpdate = operation;
@@ -183,7 +192,8 @@ async function checkForUpdates(manual = false) {
     } else if (result?.isUpdateAvailable) setUpdateStatus({ state: "idle" });
   } catch (error) {
     if (operation.token?.cancelled) setUpdateStatus({ state: "idle" });
-    else setUpdateStatus({ state: "error", message: String(error?.message || error).split("\n")[0] });
+    else if (operation.token) setUpdateStatus(updateError(error));
+    else setUpdateStatus(await updateCheckFailure(error, (url, options) => net.fetch(url, options)));
   } finally { activeUpdate = null; }
 }
 
@@ -205,27 +215,25 @@ function installLocation() {
 }
 
 // macOS only installs updates signed with an Apple Developer ID. Release builds made with the Developer ID
-// certificate set folioMacSigned (see .github/workflows/release-build.yml); other Mac builds are told about
+// certificate set odisignerMacSigned (see .github/workflows/release-build.yml); other Mac builds are told about
 // new versions and download them from the releases page.
-const MAC_SIGNED = !!require("../package.json").folioMacSigned;
+const MAC_SIGNED = !!require("../package.json").odisignerMacSigned;
 const NOTIFY_ONLY = IS_MAC && !MAC_SIGNED;
 
 function setupAutoUpdate() {
   loadUpdatePreference();
-  // Installed Windows builds, Linux AppImages, and Macs check for updates. Dev runs and the portable Windows exe
-  // don't; Linux packages (.deb) are updated by apt along with the rest of the system.
-  // FOLIO_UPDATE_TEST lets the unpacked build be tested.
+  // The portable Windows executable and the Linux .deb are updated by downloading another copy.
   const kind = installKind();
-  if (kind === "package") {
-    updateStatus = { state: "unsupported", message: "system" };
-    return;
-  }
-  if ((kind === "development" && !process.env.FOLIO_UPDATE_TEST) || kind === "portable") {
+  if (kind === "package" || kind === "portable" || (kind === "development" && !process.env.ODISIGNER_UPDATE_TEST)) {
     updateStatus = { state: "unsupported" };
     return;
   }
   updatesEnabled = true;
-  if (!app.isPackaged) autoUpdater.forceDevUpdateConfig = true; // reads dev-app-update.yml
+  if (!app.isPackaged) {
+    autoUpdater.forceDevUpdateConfig = true;
+    autoUpdater.setFeedURL(require("../package.json").build.publish[0]);
+  }
+  autoUpdater.allowPrerelease = false;
   autoUpdater.autoDownload = false;
   autoUpdater.autoInstallOnAppQuit = automaticUpdates;
   autoUpdater.logger = { info: logUpdate, warn: logUpdate, error: logUpdate, debug() {} };
@@ -239,10 +247,10 @@ function setupAutoUpdate() {
     setUpdateStatus({ state: "ready", version: info.version });
   });
   autoUpdater.on("error", (err) => {
-    logUpdate(`error: ${err?.stack || err}`);
-    setUpdateStatus({ state: "error", message: String(err?.message || err).split("\n")[0] });
+    // A failed check or download also rejects its promise. Let that operation report the final status once.
+    if (!activeUpdate) setUpdateStatus(updateError(err));
   });
-  logUpdate(`Folio ${app.getVersion()} (${process.arch}) starting update checks`);
+  logUpdate(`Odisigner PDF ${app.getVersion()} (${process.arch}) starting update checks`);
   checkForUpdates();
   setInterval(() => void checkForUpdates(), UPDATE_INTERVAL_MS);
 }
@@ -269,7 +277,7 @@ function createWindow() {
     minHeight: 480,
     show: false,
     backgroundColor: TITLEBAR[theme].color,
-    title: "Folio",
+    title: "Odisigner PDF",
     icon: path.join(__dirname, "icon.png"),
     titleBarStyle: "hidden",
     // macOS keeps its traffic lights (inset into the top bar); Windows and Linux draw their window
@@ -287,7 +295,7 @@ function createWindow() {
 
   const cameraOwner = win.webContents;
   const trustedCameraOrigin = isAppUrl;
-  // Folio's own page may write (never read) the clipboard, for its Copy buttons.
+  // Odisigner PDF's own page may write (never read) the clipboard, for its Copy buttons.
   const clipboardWrite = (contents, permission, url) =>
     contents === cameraOwner && permission === "clipboard-sanitized-write" && isAppUrl(url ?? "");
   cameraOwner.session.setPermissionCheckHandler((contents, permission, origin, details) =>
@@ -297,7 +305,7 @@ function createWindow() {
     if (contents !== cameraOwner || permission !== "media" || !details.isMainFrame
       || !trustedCameraOrigin(details.requestingUrl) || !details.mediaTypes?.length
       || details.mediaTypes.some(type => type !== "video")) return callback(false);
-    dialog.showMessageBox(win, { type: "question", title: "Use camera for signature?", message: "Allow Folio to use your camera to capture a signature?",
+    dialog.showMessageBox(win, { type: "question", title: "Use camera for signature?", message: "Allow Odisigner PDF to use your camera to capture a signature?",
       detail: "Camera images are processed on this device. No microphone is requested.", buttons: ["Allow camera", "Cancel"], defaultId: 1, cancelId: 1 })
       .then(result => callback(result.response === 0)).catch(() => callback(false));
   });
@@ -339,17 +347,17 @@ function createWindow() {
     }
     if (command) { event.preventDefault(); win.webContents.send("folio:tab-command", command); }
   });
-  win.loadURL(DEV_URL ? DEV_URL + "/" : "app://folio/index.html");
+  win.loadURL(DEV_URL ? DEV_URL + "/" : APP_BASE + "index.html");
 
   // Links inside PDFs open in the default browser, never in-app (see openLink).
   win.webContents.setWindowOpenHandler(({ url }) => {
     void openLink(url);
     return { action: "deny" };
   });
-  // Subframes (the print frame) may only show Folio pages, local blob: PDFs, and Chromium's built-in PDF viewer.
+  // Subframes (the print frame) may only show Odisigner PDF pages, local blob: PDFs, and Chromium's built-in PDF viewer.
   const PDF_VIEWER = "chrome-extension://mhjfbmdgcfjbbpaeojofohoefgiehjai/";
   win.webContents.on("will-frame-navigate", (e) => {
-    const allowed = isAppUrl(e.url) || e.url.startsWith("blob:app://folio/") || e.url.startsWith(PDF_VIEWER) || e.url === "about:blank";
+    const allowed = isAppUrl(e.url) || e.url.startsWith("blob:" + APP_BASE) || e.url.startsWith(PDF_VIEWER) || e.url === "about:blank";
     if (!e.isMainFrame && !allowed) e.preventDefault();
   });
   win.webContents.on("will-navigate", (e, url) => {
@@ -368,7 +376,7 @@ function createWindow() {
       cancelId: 1,
       title: "Unsaved changes",
       message: "One or more tabs have unsaved changes.",
-      detail: `Press ${IS_MAC ? "⌘S" : "Ctrl+S"} in each marked tab to save a copy before closing Folio.`,
+      detail: `Press ${IS_MAC ? "⌘S" : "Ctrl+S"} in each marked tab to save a copy before closing Odisigner PDF.`,
     });
     if (choice === 0) e.preventDefault();
   });
@@ -381,17 +389,17 @@ const MAX_URL_PDF_BYTES = MAX_DOCUMENT_BYTES;
 // Shown in dialogs: long enough to see where a link goes, short enough that the dialog stays readable.
 const shortUrl = (url) => (url.href.length > 300 ? url.href.slice(0, 300) + "…" : url.href);
 
-// Folio's own links (src/ai.ts) open without asking.
-const FOLIO_LINKS = new Set(["https://chatgpt.com/settings/usage", "https://claude.com/claude-code"]);
+// Odisigner PDF's own links (src/ai.ts) open without asking.
+const ODISIGNER_LINKS = new Set(["https://chatgpt.com/settings/usage", "https://claude.com/claude-code"]);
 let askingAboutLink = false;
 
-// Links open in the browser (mailto: in the mail app), never in Folio, and only once the user has seen where they go:
+// Links open in the browser (mailto: in the mail app), never in Odisigner PDF, and only once the user has seen where they go:
 // a PDF decides both a link's address and its clickable area, which can be invisible and cover the whole page.
 async function openLink(rawUrl) {
   let url;
   try { url = new URL(rawUrl); } catch { return; }
   if (url.protocol !== "http:" && url.protocol !== "https:" && url.protocol !== "mailto:") return;
-  if (!FOLIO_LINKS.has(url.href)) {
+  if (!ODISIGNER_LINKS.has(url.href)) {
     if (askingAboutLink || !win) return; // one question at a time
     askingAboutLink = true;
     const mail = url.protocol === "mailto:";
@@ -409,8 +417,8 @@ async function openLink(rawUrl) {
   await shell.openExternal(url.href);
 }
 
-// Asked before Folio opens an address on this computer or the local network, here rather than in the page: a document
-// that managed to run code in the page could otherwise use Folio to reach them.
+// Asked before Odisigner PDF opens an address on this computer or the local network, here rather than in the page: a document
+// that managed to run code in the page could otherwise use Odisigner PDF to reach them.
 async function confirmLocalAddress(url, addresses, signal) {
   const { response } = await dialog.showMessageBox(win, {
     signal, // closing the tab that asked dismisses the question, as if Cancel was chosen
@@ -437,7 +445,7 @@ function pdfNameFromResponse(url, disposition) {
 // Resolves to { name, data } or { error } (error text is shown to the user as-is), or to { cancelled: true }
 // once `signal` aborts.
 async function downloadPdf(url, approvedLocal, signal) {
-  const ses = session.fromPartition(`folio-download-${crypto.randomUUID()}`); // in-memory only
+  const ses = session.fromPartition(`odisigner-pdf-download-${crypto.randomUUID()}`); // in-memory only
   const guard = await guardSession(ses, session.defaultSession, approvedLocal, app);
   if (signal.aborted) {
     guard.close();
@@ -470,12 +478,12 @@ async function downloadPdf(url, approvedLocal, signal) {
     request.on("redirect", (_status, _method, redirectUrl) => {
       const next = new URL(redirectUrl, url);
       if (++hops > 10) return finish({ error: "That link redirects too many times." });
-      if (next.protocol !== "http:" && next.protocol !== "https:") return finish({ error: "That link redirects somewhere Folio can't open." });
+      if (next.protocol !== "http:" && next.protocol !== "https:") return finish({ error: "That link redirects somewhere Odisigner PDF can't open." });
       url = next;
       request.followRedirect();
     });
     request.on("error", () => finish({ error: guard.refusedLocal()
-      ? "That link leads to a local network address, so Folio didn't follow it." : `Couldn't reach ${url.hostname}.` }));
+      ? "That link leads to a local network address, so Odisigner PDF didn't follow it." : `Couldn't reach ${url.hostname}.` }));
     request.on("response", (response) => {
       if (response.statusCode < 200 || response.statusCode >= 300) {
         return finish({ error: `The server responded with ${response.statusCode}${response.statusMessage ? " " + response.statusMessage : ""}.` });
@@ -543,7 +551,7 @@ if (!app.requestSingleInstanceLock()) {
   app.whenReady().then(() => {
     protocol.handle("app", async (req) => {
       const { host, pathname } = new URL(req.url);
-      if (host !== "folio") return new Response("Not found", { status: 404 });
+      if (host !== APP_HOST) return new Response("Not found", { status: 404 });
       let file;
       try { file = path.normalize(path.join(DIST, decodeURIComponent(pathname))); } catch { return new Response("Bad request", { status: 400 }); }
       if (!file.startsWith(DIST + path.sep)) return new Response("Forbidden", { status: 403 });
@@ -553,7 +561,7 @@ if (!app.requestSingleInstanceLock()) {
       return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
     });
 
-    // Only Folio's own page may call into the main process.
+    // Only Odisigner PDF's own page may call into the main process.
     const handle = (channel, listener) => ipcMain.handle(channel, (event, ...args) => {
       if (!isTrustedSender(event)) throw new Error("Untrusted sender");
       return listener(event, ...args);
@@ -572,7 +580,7 @@ if (!app.requestSingleInstanceLock()) {
       if (files.length) setTimeout(() => void sendFiles(files), 0);
       return files.length > 0;
     });
-    // Word documents picked or dropped in Folio (PDFs are read by the page itself).
+    // Word documents picked or dropped in Odisigner PDF (PDFs are read by the page itself).
     handle("folio:open-document", (_event, file) => {
       if (typeof file !== "string" || !WORD_FILE.test(file) || !path.isAbsolute(file)) throw new Error("Not a Word document");
       return openWord(file, (msg) => logConvert(`${file}: ${msg}`));

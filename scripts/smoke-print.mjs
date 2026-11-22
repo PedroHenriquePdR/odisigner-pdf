@@ -7,7 +7,7 @@ import { electronPath } from "./electron-path.mjs";
 import { readerPage } from "./reader-page.mjs";
 const root = path.resolve(import.meta.dirname, "..");
 const shots = path.join(root, "release", "smoke-print"); mkdirSync(shots, { recursive: true });
-const env = { ...process.env, FOLIO_TEST_USER_DATA: mkdtempSync(path.join(tmpdir(), "folio-print-test-")), FOLIO_TEST_HIDDEN: "1" };
+const env = { ...process.env, ODISIGNER_TEST_USER_DATA: mkdtempSync(path.join(tmpdir(), "odisigner-pdf-print-test-")), ODISIGNER_TEST_HIDDEN: "1" };
 delete env.ELECTRON_RUN_AS_NODE;
 const app = await electron.launch({ executablePath: electronPath(env), args: [root, "--mute-audio"], env, timeout: 60000 });
 try {

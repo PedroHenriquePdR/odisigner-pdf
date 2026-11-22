@@ -9,7 +9,7 @@ import { readerPage } from "./reader-page.mjs";
 const root = path.resolve(import.meta.dirname, "..");
 const server = await createServer({ root, server: { host: "127.0.0.1", port: 0 } });
 await server.listen();
-const env = { ...process.env, FOLIO_DEV_URL: server.resolvedUrls.local[0], FOLIO_TEST_HIDDEN: "1", FOLIO_TEST_USER_DATA: mkdtempSync(path.join(tmpdir(), "folio-resolution-")) };
+const env = { ...process.env, ODISIGNER_DEV_URL: server.resolvedUrls.local[0], ODISIGNER_TEST_HIDDEN: "1", ODISIGNER_TEST_USER_DATA: mkdtempSync(path.join(tmpdir(), "odisigner-pdf-resolution-")) };
 delete env.ELECTRON_RUN_AS_NODE;
 let app;
 try {

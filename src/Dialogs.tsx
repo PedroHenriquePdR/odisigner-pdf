@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import type { PDFDocumentProxy } from "./pdf";
 import { Icon } from "./icons";
 import { keys } from "./platform";
+import { RELEASES_URL } from "./updates";
 
 export function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   useEffect(() => {
@@ -35,7 +36,7 @@ const EDITIONS: Record<string, string> = {
   installed: "Installed",
   portable: "Portable - update manually",
   appimage: "AppImage",
-  package: "Linux package (updates via apt)",
+  package: "Linux package",
 };
 
 export function AboutDialog({ onClose }: { onClose: () => void }) {
@@ -49,7 +50,7 @@ export function AboutDialog({ onClose }: { onClose: () => void }) {
     });
     return () => { cancelled = true; };
   }, [desktop]);
-  return <Modal title="About Folio" onClose={onClose}>
+  return <Modal title="About Odisigner PDF" onClose={onClose}>
     <dl className="info-list">
       <div><dt>Version</dt><dd>{info?.version ?? (desktop ? "Loading..." : "Browser edition")}</dd></div>
       <div><dt>Edition</dt><dd>{EDITIONS[info?.mode ?? ""] ?? (desktop ? "Development" : "Web")}</dd></div>
@@ -57,8 +58,8 @@ export function AboutDialog({ onClose }: { onClose: () => void }) {
     </dl>
     <div className="about-update">
       {!desktop && <p>Documents and reading preferences stay on this device.</p>}
-      {info?.mode === "portable" && <p className="search-hint">Use the Setup installer for automatic updates and a single installed copy.</p>}
-      {info?.mode === "package" && <p className="search-hint">New versions arrive with your system's software updates (apt).</p>}
+      {(info?.mode === "package" || info?.mode === "portable") &&
+        <p className="search-hint">Check the <a href={RELEASES_URL} target="_blank" rel="noreferrer">Odisigner PDF releases page</a> for updates to this edition.</p>}
       <div className="form-actions">
         {desktop && <button className="btn ghost" onClick={() => {
           void desktop.openInstallation().then(message => setError(message || null)).catch(() => setError("Couldn't open the installation folder."));
@@ -191,7 +192,7 @@ export function OpenUrlDialog({ initial = "", onSubmit, onClose }: { initial?: s
           if (url) onSubmit(url);
         }}
       >
-        <p>Paste a link to a PDF or a webpage. Webpages become a PDF you can highlight and mark up. You can also drop or paste a link anywhere in Folio.</p>
+        <p>Paste a link to a PDF or a webpage. Webpages become a PDF you can highlight and mark up. You can also drop or paste a link anywhere in Odisigner PDF.</p>
         <input type="url" autoFocus value={value} onChange={(e) => setValue(e.target.value)} placeholder="https://example.com/article" aria-label="PDF URL" />
         {value.trim() && !url && <p className="form-error">Enter an http:// or https:// address.</p>}
         <div className="form-actions">

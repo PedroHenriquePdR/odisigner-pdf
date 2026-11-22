@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { RELEASE_ARTIFACTS } from "./check-release.mjs";
-import { artifactIds, releaseFiles, selectBuild, successfulAttempt, verifyReleaseTag, SOURCE_REPO } from "./release-build.mjs";
+import { checkRelease, RELEASE_ARTIFACTS, RELEASES_REPO } from "./check-release.mjs";
+import { artifactIds, releaseFiles, selectBuild, successfulAttempt, verifyReleaseTag, verifySourceRemote, SOURCE_REPO } from "./release-build.mjs";
 
 const tag = "v1.2.3";
 const commit = "a".repeat(40);
@@ -58,17 +58,17 @@ test("archives must be unexpired and belong to the same run and SHA", () => {
 });
 
 test("only manifest files from the correct platform directory can be published", (t) => {
-  const folder = mkdtempSync(path.join(tmpdir(), "folio-release-test-"));
+  const folder = mkdtempSync(path.join(tmpdir(), "odisigner-pdf-release-test-"));
   t.after(() => rmSync(folder, { recursive: true, force: true }));
   for (const [group, assets] of Object.entries(RELEASE_ARTIFACTS)) {
     mkdirSync(path.join(folder, group));
     for (const { name } of assets) writeFileSync(path.join(folder, group, name), "");
   }
-  const mac = path.join(folder, "folio-macos");
-  const win = path.join(folder, "folio-windows");
+  const mac = path.join(folder, "odisigner-pdf-macos");
+  const win = path.join(folder, "odisigner-pdf-windows");
   const files = releaseFiles(folder);
-  assert.ok(files.includes(path.join(mac, "Folio-mac.zip.blockmap")));
-  assert.ok(files.includes(path.join(mac, "Folio-mac.dmg.blockmap")));
+  assert.ok(files.includes(path.join(mac, "Odisigner-PDF-mac.zip.blockmap")));
+  assert.ok(files.includes(path.join(mac, "Odisigner-PDF-mac.dmg.blockmap")));
   writeFileSync(path.join(mac, "unrelated.exe"), "");
   assert.throws(() => releaseFiles(folder));
   rmSync(path.join(mac, "unrelated.exe"));
@@ -77,4 +77,103 @@ test("only manifest files from the correct platform directory can be published",
   rmSync(path.join(win, "latest-mac.yml"));
   mkdirSync(path.join(mac, "latest-mac.yml"));
   assert.throws(() => releaseFiles(folder));
+});
+
+test("release remotes must point only to the Odisigner PDF source repository", () => {
+  assert.equal(SOURCE_REPO, "PedroHenriquePdR/odisigner-pdf");
+  assert.equal(RELEASES_REPO, SOURCE_REPO);
+  for (const url of [
+    "https://github.com/PedroHenriquePdR/odisigner-pdf.git",
+    "ssh://git@github.com/PedroHenriquePdR/odisigner-pdf.git",
+    "git@github.com:PedroHenriquePdR/odisigner-pdf",
+  ]) verifySourceRemote(url);
+  for (const url of [
+    "https://github.com/Forward-Future/folio.git",
+    "https://example.com/PedroHenriquePdR/odisigner-pdf.git",
+    "git@github.com:someone/odisigner-pdf.git",
+  ]) assert.throws(() => verifySourceRemote(url), /origin/);
+});
+
+const releaseApi = "https://api.github.com/repos/PedroHenriquePdR/odisigner-pdf/releases";
+const json = (data, status = 200) => Response.json(data, { status });
+
+test("only a confirmed absence of published releases can skip the daily check", async (t) => {
+  const latest = releaseApi + "/latest";
+  const firstPage = releaseApi + "?per_page=100&page=1";
+  const secondPage = releaseApi + "?per_page=100&page=2";
+  const routes = new Map([[latest, () => json({}, 404)], [firstPage, () => json([])]]);
+  t.mock.method(globalThis, "fetch", async (url) => {
+    assert.ok(routes.has(url), "unexpected release URL: " + url);
+    return routes.get(url)();
+  });
+  assert.deepEqual(await checkRelease(), { tag: null, problems: [] });
+
+  routes.set(firstPage, () => json([{ draft: true, prerelease: false }]));
+  assert.deepEqual(await checkRelease(), { tag: null, problems: [] });
+  routes.set(firstPage, () => json([{ draft: false, prerelease: true }]));
+  assert.deepEqual(await checkRelease(), { tag: null, problems: [] });
+  routes.set(firstPage, () => json(Array(100).fill({ draft: true, prerelease: false })));
+  routes.set(secondPage, () => json([{ draft: false, prerelease: false }]));
+  assert.ok((await checkRelease()).problems.length > 0);
+
+  for (const status of [403, 404, 500]) {
+    routes.set(firstPage, () => json({}, status));
+    assert.ok((await checkRelease()).problems.length > 0, "release list error " + status);
+  }
+  routes.set(latest, () => json({}, 500));
+  routes.set(firstPage, () => json([]));
+  assert.ok((await checkRelease()).problems.length > 0);
+  routes.set(releaseApi + "/tags/" + tag, () => json({}, 404));
+  assert.ok((await checkRelease(tag)).problems.length > 0);
+});
+
+test("published releases require the Windows, macOS and Linux installers and working update feeds", async (t) => {
+  const release = { tag_name: tag, assets: [] };
+  const feed = new Map();
+  for (const { name } of Object.values(RELEASE_ARTIFACTS).flat()) {
+    const url = "https://example.test/releases/" + name;
+    release.assets.push({ name, browser_download_url: url });
+    if (name.endsWith(".yml")) feed.set(url, () => new Response("version: 1.2.3\n"));
+  }
+  t.mock.method(globalThis, "fetch", async (url) => url === releaseApi + "/latest" ? json(release) : feed.get(url)());
+  assert.deepEqual(await checkRelease(), { tag, problems: [] });
+  release.assets = release.assets.filter(({ name }) => name !== "Odisigner-PDF-linux-amd64.deb");
+  feed.set("https://example.test/releases/latest-mac.yml", () => new Response("version: 9.9.9\n"));
+  feed.set("https://example.test/releases/latest.yml", () => new Response("version: 1.2.3\n", { status: 404 }));
+  const { problems } = await checkRelease();
+  assert.equal(problems.length, 3);
+  assert.ok(problems.some((s) => s.includes("Odisigner-PDF-linux-amd64.deb")));
+  assert.ok(problems.some((s) => s.includes("latest-mac.yml") && s.includes("9.9.9")));
+  assert.ok(problems.some((s) => s.includes("latest.yml") && s.includes("404")));
+});
+
+test("package identities, OS associations and release assets agree with the publisher", () => {
+  const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
+  const { build } = pkg;
+  assert.equal(build.appId, "io.github.pedrohenriquepdr.odisignerpdf");
+  assert.equal(pkg.name, "odisigner-pdf");
+  assert.equal(pkg.desktopName, "odisigner-pdf.desktop");
+  assert.equal(build.linux.executableName, pkg.name);
+  assert.equal(build.linux.syncDesktopName, true);
+  assert.ok(build.linux.mimeTypes.includes("application/pdf"));
+  assert.equal(build.productName, "Odisigner PDF");
+  assert.equal(pkg.productName, build.productName);
+  assert.equal(`${build.publish[0].owner}/${build.publish[0].repo}`, SOURCE_REPO);
+  assert.equal(pkg.repository.url, `https://github.com/${SOURCE_REPO}.git`);
+  // Windows registers OpenWithProgids explicitly. A builder association would replace the existing PDF default.
+  assert.deepEqual(build.fileAssociations ?? [], []);
+  assert.deepEqual(build.win.fileAssociations ?? [], []);
+  const macTypes = build.mac.fileAssociations.flatMap((type) => [type.ext].flat().map((ext) => [ext, type.role, type.rank]));
+  assert.deepEqual(macTypes.sort(), [["doc", "Viewer", "Alternate"], ["docx", "Viewer", "Alternate"], ["pdf", "Viewer", "Alternate"]]);
+  const dmg = build.dmg.artifactName;
+  const zip = build.mac.artifactName.replace("${ext}", "zip");
+  const artifacts = {
+    "odisigner-pdf-windows": [build.nsis.artifactName, build.nsis.artifactName + ".blockmap", build.portable.artifactName, "latest.yml"],
+    "odisigner-pdf-macos": [dmg, dmg + ".blockmap", zip, zip + ".blockmap", "latest-mac.yml"],
+    "odisigner-pdf-linux": [build.appImage.artifactName, build.deb.artifactName, "latest-linux.yml"],
+  };
+  assert.deepEqual(Object.keys(RELEASE_ARTIFACTS).sort(), Object.keys(artifacts).sort());
+  for (const [platform, names] of Object.entries(artifacts)) {
+    assert.deepEqual(RELEASE_ARTIFACTS[platform].map(({ name }) => name).sort(), names.sort());
+  }
 });

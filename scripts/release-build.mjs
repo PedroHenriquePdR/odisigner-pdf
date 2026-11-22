@@ -1,9 +1,24 @@
 import { readdirSync } from "node:fs";
 import path from "node:path";
-import { RELEASE_ARTIFACTS } from "./check-release.mjs";
+import { RELEASE_ARTIFACTS, RELEASES_REPO } from "./check-release.mjs";
 
-export const SOURCE_REPO = "Forward-Future/folio";
+export const SOURCE_REPO = RELEASES_REPO;
 export const WORKFLOW = "release-build.yml";
+
+// Check fetch and push URLs before npm creates a tag. A clone can still point at another project.
+export function verifySourceRemote(remote) {
+  let url;
+  try {
+    url = new URL(remote.replace(/^git@github\.com:/i, "ssh://git@github.com/"));
+  } catch {
+    // An unrecognized URL cannot identify the release repository.
+  }
+  const repo = url?.pathname.replace(/\/$/, "").replace(/\.git$/i, "").slice(1);
+  if (url?.hostname !== "github.com" || !["https:", "ssh:"].includes(url.protocol)
+      || url.search || url.hash || repo?.toLowerCase() !== SOURCE_REPO.toLowerCase()) {
+    throw new Error("The origin remote must point to " + SOURCE_REPO + " before releasing.");
+  }
+}
 
 // Run this in the trusted publisher. A workflow in an unmerged tag could claim its own checks passed.
 export function verifyReleaseTag(api, tag, tagObject, commit) {

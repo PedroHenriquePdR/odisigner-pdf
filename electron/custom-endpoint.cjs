@@ -1,8 +1,8 @@
 // Any server that speaks the OpenAI-style Chat Completions API: a hosted provider, a company gateway,
 // or a model running on this computer (Ollama, LM Studio, llama.cpp). The person enters its address,
-// an optional key, and a model ID. Folio talks only to that address.
+// an optional key, and a model ID. Odisigner PDF talks only to that address.
 //
-// The address must use https, except on this computer or the local network. Folio asks before it
+// The address must use https, except on this computer or the local network. Odisigner PDF asks before it
 // connects to a local address, requests can only reach the local addresses the person approved, and a
 // plain http address never reaches a public one (ai.cjs passes a fetch that runs through network.cjs's
 // guarded session).
@@ -16,7 +16,7 @@ const validModel = (id) => typeof id === "string" && /^[\x21-\x7e]{1,256}$/.test
 const validKey = (key) => /^[\x21-\x7e]{1,1024}$/.test(key);
 const HTTPS_ONLY = "Use an https:// address. Plain http works only for this computer or your local network.";
 
-/** The address as Folio stores it, or null. Whether plain http is allowed depends on where it resolves. */
+/** The address as Odisigner PDF stores it, or null. Whether plain http is allowed depends on where it resolves. */
 function endpointAddress(input) {
   if (typeof input !== "string" || input.trim().length > 512) return null;
   let url;
@@ -79,7 +79,7 @@ function createCustomEndpoint({ fetch, resolve, confirmLocal, safeStorage, file,
         throw new Error(`${nameOf(baseUrl)} now leads to an address on this computer or your network that you haven't approved. Connect it again in Settings.`);
       }
       if (error?.code === "public_refused") {
-        throw new Error(`${nameOf(baseUrl)} now leads to an address outside this computer and your local network, so Folio sent nothing over plain http. Check your network, or use an https:// address.`);
+        throw new Error(`${nameOf(baseUrl)} now leads to an address outside this computer and your local network, so Odisigner PDF sent nothing over plain http. Check your network, or use an https:// address.`);
       }
       throw new Error(`Couldn't reach ${nameOf(baseUrl)}. Check the address and your connection, and that the server is running.`);
     }
@@ -118,11 +118,11 @@ function createCustomEndpoint({ fetch, resolve, confirmLocal, safeStorage, file,
       let destination;
       try { destination = await resolve(url); } catch { throw new Error(`Couldn't find ${url.host}. Check the address.`); }
       if (url.protocol === "http:" && !destination.allLocal) throw new Error(HTTPS_ONLY);
-      // Nothing is sent to a local address until the person agrees, in the same prompt Folio uses for links.
-      if (destination.local && !(await confirmLocal(url, destination.addresses))) throw new Error(`Folio didn't connect to ${url.host}.`);
+      // Nothing is sent to a local address until the person agrees, in the same prompt Odisigner PDF uses for links.
+      if (destination.local && !(await confirmLocal(url, destination.addresses))) throw new Error(`Odisigner PDF didn't connect to ${url.host}.`);
       const local = destination.local ? { origin: destination.origin, addresses: destination.addresses } : null;
       await listModels({ baseUrl, key, local });
-      // One atomic rename keeps the key paired with its destination even if Folio exits during the save.
+      // One atomic rename keeps the key paired with its destination even if Odisigner PDF exits during the save.
       try {
         const encryptedKey = key ? (await safeStorage.encryptStringAsync(key)).toString("base64") : null;
         writeAtomic(CONFIG_FILE, JSON.stringify({ baseUrl, encryptedKey, local }));
@@ -141,7 +141,7 @@ function createCustomEndpoint({ fetch, resolve, confirmLocal, safeStorage, file,
       if (!validModel(model)) throw new Error("Choose a model for your custom endpoint in Settings.");
       const endpoint = await connection();
       const passage = messages.at(-1)?.context;
-      if (document.truncated && !passage) throw new Error("This document exceeds Folio’s whole-document limit. Select a passage and ask again.");
+      if (document.truncated && !passage) throw new Error("This document exceeds Odisigner PDF’s whole-document limit. Select a passage and ask again.");
       const { instructions, input } = chatRequest(model, passage
         ? { ...document, text: `[Page ${passage.page}]\n${passage.text}`, truncated: true } : document, messages);
       const body = JSON.stringify({ model, messages: [{ role: "system", content: instructions }, ...input], stream: true });

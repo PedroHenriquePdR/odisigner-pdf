@@ -25,7 +25,3 @@ if [ -f "$APPARMOR_PROFILE_DEST" ]; then
   fi
   rm -f "$APPARMOR_PROFILE_DEST"
 fi
-# Folio: remove the apt source and key when Folio is removed (not during upgrades).
-if [ "$1" = "remove" ] || [ "$1" = "purge" ]; then
-  rm -f '/etc/apt/sources.list.d/folio.list' '/usr/share/keyrings/folio-archive-keyring.gpg'
-fi

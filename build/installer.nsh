@@ -1,8 +1,30 @@
 ; Included by electron-builder's Windows installer (build/installer.nsh is its default include).
 ;
-; Word documents (.doc, .docx) get Folio in "Open with", which converts them to PDF. They're registered here rather
-; than in package.json's fileAssociations, which would also make Folio the default app and take double-click away
-; from Word.
+; Register PDF and Word files in "Open with". Windows keeps the user's existing default for each extension.
+!define ODISIGNER_PDF_PROGID "OdisignerPDF.PDFDocument"
+!define ODISIGNER_WORD_PROGID "OdisignerPDF.WordDocument"
+
+!macro registerViewerClass classes progId description exe
+  WriteRegStr SHELL_CONTEXT "${classes}\${progId}" "" "${description}"
+  WriteRegStr SHELL_CONTEXT "${classes}\${progId}\DefaultIcon" "" '"${exe}",0'
+  WriteRegStr SHELL_CONTEXT "${classes}\${progId}\shell\open\command" "" '"${exe}" "%1"'
+!macroend
+
+!macro registerDocumentTypes classes exe
+  !insertmacro registerViewerClass "${classes}" "${ODISIGNER_PDF_PROGID}" "PDF Document" "${exe}"
+  !insertmacro registerViewerClass "${classes}" "${ODISIGNER_WORD_PROGID}" "Word Document" "${exe}"
+  WriteRegNone SHELL_CONTEXT "${classes}\.pdf\OpenWithProgids" "${ODISIGNER_PDF_PROGID}"
+  WriteRegNone SHELL_CONTEXT "${classes}\.doc\OpenWithProgids" "${ODISIGNER_WORD_PROGID}"
+  WriteRegNone SHELL_CONTEXT "${classes}\.docx\OpenWithProgids" "${ODISIGNER_WORD_PROGID}"
+!macroend
+
+!macro unregisterDocumentTypes classes
+  DeleteRegValue SHELL_CONTEXT "${classes}\.pdf\OpenWithProgids" "${ODISIGNER_PDF_PROGID}"
+  DeleteRegValue SHELL_CONTEXT "${classes}\.doc\OpenWithProgids" "${ODISIGNER_WORD_PROGID}"
+  DeleteRegValue SHELL_CONTEXT "${classes}\.docx\OpenWithProgids" "${ODISIGNER_WORD_PROGID}"
+  DeleteRegKey SHELL_CONTEXT "${classes}\${ODISIGNER_PDF_PROGID}"
+  DeleteRegKey SHELL_CONTEXT "${classes}\${ODISIGNER_WORD_PROGID}"
+!macroend
 
 ; Restart uses --updated /S --force-run. Keep the old image from starting again while the
 ; uninstaller moves it aside. A write handle prevents execution, and sharing delete lets the
@@ -15,7 +37,7 @@
     Pop $2
     StrCpy $previousExeHandle $1
     ${If} $1 != -1
-    ${OrIf} $2 != 32 ; ERROR_SHARING_VIOLATION while Folio is exiting
+    ${OrIf} $2 != 32 ; ERROR_SHARING_VIOLATION while Odisigner PDF is exiting
       ${ExitDo}
     ${EndIf}
     Sleep 100
@@ -28,18 +50,14 @@
   ${AndIf} ${isUpdated}
   ${AndIf} ${isForceRun}
     ${IfNot} ${UAC_IsInnerInstance}
-      Banner::show /NOUNLOAD /set 1030 "Folio will reopen when the update finishes." "Updating Folio"
+      Banner::show /NOUNLOAD /set 1030 "Odisigner PDF will reopen when the update finishes." "Updating Odisigner PDF"
     ${EndIf}
     !insertmacro holdPreviousExecutable
   ${EndIf}
 !macroend
 
 !macro customInstall
-  WriteRegStr SHELL_CONTEXT "Software\Classes\Folio.WordDocument" "" "Word Document"
-  WriteRegStr SHELL_CONTEXT "Software\Classes\Folio.WordDocument\DefaultIcon" "" "$INSTDIR\${APP_EXECUTABLE_FILENAME},0"
-  WriteRegStr SHELL_CONTEXT "Software\Classes\Folio.WordDocument\shell\open\command" "" '"$INSTDIR\${APP_EXECUTABLE_FILENAME}" "%1"'
-  WriteRegNone SHELL_CONTEXT "Software\Classes\.docx\OpenWithProgids" "Folio.WordDocument"
-  WriteRegNone SHELL_CONTEXT "Software\Classes\.doc\OpenWithProgids" "Folio.WordDocument"
+  !insertmacro registerDocumentTypes "Software\Classes" "$appExe"
   System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
   ${If} ${Silent}
   ${AndIf} ${isUpdated}
@@ -56,8 +74,6 @@
 !macroend
 
 !macro customUnInstall
-  DeleteRegValue SHELL_CONTEXT "Software\Classes\.docx\OpenWithProgids" "Folio.WordDocument"
-  DeleteRegValue SHELL_CONTEXT "Software\Classes\.doc\OpenWithProgids" "Folio.WordDocument"
-  DeleteRegKey SHELL_CONTEXT "Software\Classes\Folio.WordDocument"
+  !insertmacro unregisterDocumentTypes "Software\Classes"
   System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
 !macroend

@@ -33,7 +33,7 @@ export async function checkCustomEndpoint(app, page) {
   pdf.addPage([480, 520]).drawText("The ferry leaves at dawn.", { x: 38, y: 435, size: 20 });
   const bytes = Buffer.from(await pdf.save()).toString("base64");
   await app.evaluate(({ webContents, safeStorage, dialog }, bytes) => {
-    const target = webContents.getAllWebContents().find(c => c.getURL().startsWith("app://folio/"));
+    const target = webContents.getAllWebContents().find(c => c.getURL().startsWith("app://odisigner-pdf/"));
     const methods = ["isAsyncEncryptionAvailable", "encryptStringAsync", "decryptStringAsync"];
     if (process.platform === "linux") methods.push("getSelectedStorageBackend");
     const original = Object.fromEntries(methods.map(name => [name, safeStorage[name]]));
@@ -61,7 +61,7 @@ export async function checkCustomEndpoint(app, page) {
     await settings.getByLabel("Base URL").fill(`http://${host}/v1/`);
     await settings.getByLabel("API key (optional)").fill("fixture-only-endpoint-key");
     await settings.getByRole("button", { name: "Connect" }).click();
-    await settings.getByRole("alert").filter({ hasText: `Folio didn't connect to ${host}.` }).waitFor();
+    await settings.getByRole("alert").filter({ hasText: `Odisigner PDF didn't connect to ${host}.` }).waitFor();
     assert.deepEqual(await asked(), [`Open ${host}?`]);
     assert.deepEqual(served, []);
     // Agreeing connects. Only the approved address is reached, with the key.
@@ -104,7 +104,7 @@ export async function checkCustomEndpoint(app, page) {
     await settings.getByRole("button", { name: "Change endpoint" }).click();
     await settings.getByRole("button", { name: "Remove endpoint" }).click();
     await settings.getByLabel("Base URL").waitFor();
-    assert.equal(await page.window.evaluate(() => localStorage.getItem("folio:ai-model:custom")), "");
+    assert.equal(await page.window.evaluate(() => localStorage.getItem("odisigner-pdf:ai-model:custom")), "");
     await settings.getByLabel("Ask AI provider").selectOption("chatgpt");
     await settings.getByRole("button", { name: "Close" }).click();
     await page.getByRole("tablist", { name: "Open documents" }).getByRole("button", { name: "Close Harbor log.pdf" }).click();

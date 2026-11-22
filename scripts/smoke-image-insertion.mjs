@@ -160,7 +160,7 @@ export async function checkImageInsertion(app, page, folder, shots) {
   await open("Reopened images.pdf",bytes);
   await page.window.waitForFunction(() => document.title.startsWith("Reopened images.pdf"));
   await edit.click();
-  // Folio restores the saved position. Edit targets appear when their page is in view.
+  // Odisigner PDF restores the saved position. Edit targets appear when their page is in view.
   const pageNumber = page.getByLabel("Page number", { exact: true });
   for (const number of [1, 2]) {
     await pageNumber.fill(String(number));

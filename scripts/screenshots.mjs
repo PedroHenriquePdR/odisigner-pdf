@@ -13,7 +13,7 @@ const root = path.resolve(import.meta.dirname, "..");
 const out = path.join(root, "docs", "screenshots");
 mkdirSync(out, { recursive: true });
 
-const env = { ...process.env, FOLIO_TEST_USER_DATA: mkdtempSync(path.join(tmpdir(), "folio-shots-")), FOLIO_TEST_HIDDEN: "1" };
+const env = { ...process.env, ODISIGNER_TEST_USER_DATA: mkdtempSync(path.join(tmpdir(), "odisigner-pdf-shots-")), ODISIGNER_TEST_HIDDEN: "1" };
 delete env.ELECTRON_RUN_AS_NODE;
 const app = await electron.launch({ executablePath: electronPath(env), args: [root, "--mute-audio", "--force-device-scale-factor=2"], env, timeout: 60_000 });
 try {
@@ -28,7 +28,7 @@ try {
   const pageText = () => page.locator(".textLayer span:not(.markedContent)").first().waitFor({ timeout: 30_000 });
   // Startup reopens the last document, so a reload is how the theme changes here.
   const theme = async (name) => {
-    await page.evaluate((name) => localStorage.setItem("folio:theme", name), name);
+    await page.evaluate((name) => localStorage.setItem("odisigner-pdf:theme", name), name);
     await page.reload();
     await pageText();
   };
@@ -49,7 +49,7 @@ try {
   await pageText();
   await theme("light");
 
-  await highlight("A short tour of Folio", "yellow");
+  await highlight("A short tour of Odisigner PDF", "yellow");
   await highlight("page. The sidebar on the left", "green");
   await highlight("Drag a PDF file anywhere", "pink");
   await page.getByRole("tab", { name: /Notes/ }).click();
@@ -60,10 +60,10 @@ try {
 
   const status = await page.evaluate(() => window.folioDesktop.ai.status());
   if (status.claude?.loggedIn) {
-    await page.evaluate(() => localStorage.setItem("folio:ai-provider", "claude"));
+    await page.evaluate(() => localStorage.setItem("odisigner-pdf:ai-provider", "claude"));
     await page.getByRole("tab", { name: /Pages/ }).click();
     await page.getByRole("button", { name: "Ask AI", exact: true }).click();
-    await page.locator('[aria-label="Ask AI"] textarea').fill("What can I do with this document in Folio? Keep it short.");
+    await page.locator('[aria-label="Ask AI"] textarea').fill("What can I do with this document in Odisigner PDF? Keep it short.");
     await page.keyboard.press("Enter");
     await page.locator('[aria-label="Stop"]').waitFor({ timeout: 30_000 });
     await page.locator('[aria-label="Stop"]').waitFor({ state: "detached", timeout: 180_000 });

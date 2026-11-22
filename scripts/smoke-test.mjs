@@ -24,9 +24,9 @@ const require = createRequire(import.meta.url);
 const shots = path.join(root, "release", "smoke");
 mkdirSync(shots, { recursive: true });
 
-// The window stays hidden so a local run doesn't pop up over other work; FOLIO_SMOKE_SHOW=1 shows it.
-const env = { ...process.env, FOLIO_TEST_USER_DATA: mkdtempSync(path.join(tmpdir(), "folio-smoke-")),
-  FOLIO_TEST_HIDDEN: process.env.FOLIO_SMOKE_SHOW === "1" ? "0" : "1" };
+// The window stays hidden so a local run doesn't pop up over other work; ODISIGNER_SMOKE_SHOW=1 shows it.
+const env = { ...process.env, ODISIGNER_TEST_USER_DATA: mkdtempSync(path.join(tmpdir(), "odisigner-pdf-smoke-")),
+  ODISIGNER_TEST_HIDDEN: process.env.ODISIGNER_SMOKE_SHOW === "1" ? "0" : "1" };
 delete env.ELECTRON_RUN_AS_NODE;
 const executablePath = electronPath(env);
 // Containers often run as root, where Chromium's sandbox can't start. The made-up names stand in for web addresses
@@ -53,7 +53,7 @@ const app = await electron.launch({ executablePath, args, env, timeout: 60_000 }
 const failures = [];
 // A hidden run has to stay out of the way on macOS too: no Dock icon, never the app in front, no window on a display.
 async function checkStaysHidden() {
-  if (process.platform !== "darwin" || env.FOLIO_TEST_HIDDEN !== "1") return;
+  if (process.platform !== "darwin" || env.ODISIGNER_TEST_HIDDEN !== "1") return;
   const seen = await app.evaluate(({ app, BrowserWindow, screen }) => {
     const displays = screen.getAllDisplays().map((display) => display.bounds);
     const onDisplay = ({ x, y, width, height }) => displays.some((d) => x < d.x + d.width && x + width > d.x && y < d.y + d.height && y + height > d.y);
@@ -61,7 +61,7 @@ async function checkStaysHidden() {
       onScreen: BrowserWindow.getAllWindows().filter((w) => w.isVisible() && onDisplay(w.getBounds())).length };
   });
   assert.deepEqual(seen, { dockIcon: false, inFront: false, onScreen: 0 }, "the hidden test run showed up on macOS");
-  // The Dock makes room for an ordinary app as it starts, before Folio can say otherwise, so the run has to have
+  // The Dock makes room for an ordinary app as it starts, before Odisigner PDF can say otherwise, so the run has to have
   // started from an app that macOS treats as an agent (see electron-path.mjs).
   const plist = path.join(await app.evaluate(() => process.execPath), "..", "..", "Info.plist");
   assert.equal(spawnSync("/usr/bin/plutil", ["-extract", "LSUIElement", "raw", plist], { encoding: "utf8" }).stdout.trim(), "true",
@@ -84,34 +84,31 @@ try {
   const whatsNew = page.getByRole("dialog", { name: "What's new" });
   const installed = await app.evaluate(({ app }) => app.getVersion());
   assert.equal(await whatsNew.count(), 0, "a fresh install opens straight to the library");
-  assert.equal(await page.evaluate(() => localStorage.getItem("folio:last-opened-version")), installed);
+  assert.equal(await page.evaluate(() => localStorage.getItem("odisigner-pdf:last-opened-version")), installed);
 
-  // An older profile has a sidebar preference but has never recorded its Folio version.
-  await page.evaluate(() => localStorage.removeItem("folio:last-opened-version"));
-  await page.reload();
-  await whatsNew.getByRole("heading", { name: "Folio " + installed, exact: true }).waitFor();
-  assert.equal(await whatsNew.locator("section").count(), 1);
-  assert.ok(await whatsNew.getByRole("listitem").count() > 0);
-  await whatsNew.getByRole("button", { name: "Done" }).click();
-  assert.equal(await page.getByRole("dialog").count(), 0);
-
-  await page.evaluate(() => localStorage.setItem("folio:last-opened-version", "1.13.1"));
-  await page.reload();
-  await whatsNew.getByRole("heading", { name: "Folio 1.14.0", exact: true }).waitFor();
-  assert.equal(await whatsNew.locator("h3").first().textContent(), "Folio " + installed);
-  assert.equal(await whatsNew.getByRole("heading", { name: "Folio 1.13.1", exact: true }).count(), 0);
-  await page.keyboard.press("Escape");
-  assert.equal(await page.getByRole("dialog").count(), 0);
+  // The history inherited from Folio is available from Settings. A Folio profile on
+  // the same web origin cannot supply preferences or trigger first-run release notes.
+  await page.evaluate(() => {
+    localStorage.setItem("folio:last-opened-version", "1.13.1");
+    localStorage.setItem("folio:night", "1");
+    localStorage.removeItem("odisigner-pdf:last-opened-version");
+  });
   await page.reload();
   await page.getByRole("button", { name: /Try a sample/ }).waitFor();
-  assert.equal(await whatsNew.count(), 0, "reopening the same version doesn't repeat the popup");
-  console.log("ok  upgrades show bundled changes once, including skipped releases");
+  assert.equal(await whatsNew.count(), 0);
+  assert.equal(await page.evaluate(() => localStorage.getItem("odisigner-pdf:last-opened-version")), installed);
+  assert.equal(await page.evaluate(() => localStorage.getItem("folio:last-opened-version")), "1.13.1");
+  await page.evaluate(version => localStorage.setItem("odisigner-pdf:last-opened-version", version), installed);
+  await page.reload();
+  await page.getByRole("button", { name: /Try a sample/ }).waitFor();
+  assert.equal(await whatsNew.count(), 0, "reopening the same version keeps the library open");
+  console.log("ok  a new profile is independent of Folio's preferences and history");
 
   await page.getByRole("button", { name: /Try a sample/ }).click();
   await page.locator(".textLayer span:not(.markedContent)").first().waitFor({ timeout: 30_000 });
-  assert.match(await page.locator(".textLayer").first().innerText(), /A short tour of Folio/);
+  assert.match(await page.locator(".textLayer").first().innerText(), /A short tour of Odisigner PDF/);
   console.log("ok  sample rendered with a text layer");
-  await checkCertificateSigning(app, page, env.FOLIO_TEST_USER_DATA);
+  await checkCertificateSigning(app, page, env.ODISIGNER_TEST_USER_DATA);
 
   // The list of matching pages quotes each page's first match. The words it marks are the ones searched for,
   // also when the match sits many lines down the page. (Text with ligatures is checked at the end.)
@@ -130,8 +127,8 @@ try {
   });
   const before = await layout();
   await page.getByRole("button", { name: "More", exact: true }).click();
-  await page.getByRole("menuitem", { name: "About Folio" }).click();
-  await page.getByRole("dialog", { name: "About Folio" }).waitFor();
+  await page.getByRole("menuitem", { name: "About Odisigner PDF" }).click();
+  await page.getByRole("dialog", { name: "About Odisigner PDF" }).waitFor();
   await page.keyboard.press("r");
   await page.keyboard.press("2");
   await page.waitForTimeout(200);
@@ -155,7 +152,7 @@ try {
   await docs.getByRole("tab", { name: "Library", selected: true }).waitFor();
   assert.equal(await docs.getByRole("tab").count(), 2);
   await docs.getByRole("button", { name: "Close Library" }).click();
-  await page.locator(".doc-title", { hasText: "Folio sample.pdf" }).waitFor();
+  await page.locator(".doc-title", { hasText: "Odisigner PDF sample.pdf" }).waitFor();
   assert.equal(await page.locator(".document-tabs").count(), 0);
   console.log("ok  the tab strip appears for a second tab and disappears when one remains");
 
@@ -252,13 +249,13 @@ try {
   await page.locator(".textLayer span:not(.markedContent)").first().waitFor();
   await docs.getByRole("tab", { name: "Another.pdf", selected: true }).waitFor();
   assert.equal(await page.locator(".stampEditor").count(), 0);
-  await select("Folio sample.pdf");
+  await select("Odisigner PDF sample.pdf");
   assert.equal(await page.getByLabel("Page number", { exact: true }).inputValue(), "2");
   await page.getByTitle("Previous page").click();
   await page.locator(".stampEditor").waitFor();
   assert.deepEqual(await page.window.evaluate(() => window.tabPrompts), []);
   await select("Another.pdf");
-  const closeSigned = docs.getByRole("button", { name: "Close Folio sample.pdf, unsaved changes" });
+  const closeSigned = docs.getByRole("button", { name: "Close Odisigner PDF sample.pdf, unsaved changes" });
   await closeSigned.click();
   assert.equal(await docs.getByRole("tab").count(), 2);
   await closeSigned.click();
@@ -397,7 +394,7 @@ try {
   console.log("ok  Draw creates the three shapes and supports undo and redo");
 
   // Select a sentence and highlight it in one click.
-  await dragAcross(page.locator('.page[data-page-number="1"] .textLayer').getByText(/A short tour of Folio/));
+  await dragAcross(page.locator('.page[data-page-number="1"] .textLayer').getByText(/A short tour of Odisigner PDF/));
   await page.mouse.up();
   await page.locator(".selection-popover").waitFor();
 
@@ -412,7 +409,7 @@ try {
     await page.locator('.selection-popover button[title="Copied"]').waitFor({ timeout: 5_000 });
     const copied = await app.evaluate(({ clipboard }) => clipboard.readText());
     await app.evaluate(({ clipboard }, text) => clipboard.writeText(text), clipboardBefore);
-    assert.ok(/A short tour of Folio/.test(copied), "Copy didn't reach the clipboard");
+    assert.ok(/A short tour of Odisigner PDF/.test(copied), "Copy didn't reach the clipboard");
     console.log("ok  selection copied to the clipboard");
   } else {
     console.log("--  clipboard check skipped: the window isn't focused");
@@ -487,7 +484,7 @@ try {
   await page.getByRole("button", { name: /Try a sample/ }).click();
   await page.locator(".textLayer span:not(.markedContent)").first().waitFor({ timeout: 30_000 });
   await page.waitForFunction(() => typeof window.releaseSavedMarks === "function");
-  const copy = path.join(env.FOLIO_TEST_USER_DATA, "copy.pdf");
+  const copy = path.join(env.ODISIGNER_TEST_USER_DATA, "copy.pdf");
   await app.evaluate(({ session }, file) => {
     globalThis.folioCopySaved = new Promise((resolve) => session.defaultSession.once("will-download", (_event, item) => {
       item.setSavePath(file);
@@ -518,7 +515,7 @@ try {
     assert.equal(await card.evaluate(el => el.style.getPropertyValue("--mark")), color);
   }
   await page.getByLabel("Notes about this document").fill("Compare these passages.");
-  const jsonFile = path.join(env.FOLIO_TEST_USER_DATA, "reading-notes.json");
+  const jsonFile = path.join(env.ODISIGNER_TEST_USER_DATA, "reading-notes.json");
   await app.evaluate(({ session }, file) => {
     globalThis.folioNotesSaved = new Promise(resolve => session.defaultSession.once("will-download", (_, item) => {
       item.setSavePath(file);
@@ -557,8 +554,8 @@ try {
   await page.getByRole("tab", { name: /Pages/ }).click();
 
   await page.getByRole("button", { name: "More" }).click();
-  await page.getByRole("menuitem", { name: "About Folio" }).click();
-  const about = page.getByRole("dialog", { name: "About Folio" });
+  await page.getByRole("menuitem", { name: "About Odisigner PDF" }).click();
+  const about = page.getByRole("dialog", { name: "About Odisigner PDF" });
   assert.doesNotMatch(await about.innerText(), /Ask AI accounts/);
   assert.equal(await about.getByRole("button", { name: "Settings" }).count(), 0);
   await page.keyboard.press("Escape");
@@ -577,7 +574,7 @@ try {
   assert.equal(await darkModeSwitch.getAttribute("aria-checked"), "true");
   await darkModeSwitch.click();
   await page.locator(".app:not([data-night])").waitFor();
-  assert.equal(await page.evaluate(() => localStorage.getItem("folio:night")), "0");
+  assert.equal(await page.evaluate(() => localStorage.getItem("odisigner-pdf:night")), "0");
   await page.keyboard.press("Escape");
 
   // Settings links to the bundled changelog, and closing it returns to Settings.
@@ -587,7 +584,10 @@ try {
   await summaries.first().waitFor();
   const firstPage = await summaries.allTextContents();
   assert.equal(firstPage.length, 5);
-  assert.equal(firstPage[0], "Folio " + installed);
+  const [ownHistory] = readFileSync(path.join(root, "CHANGELOG.md"), "utf8").split(/^# Histórico do Folio$/m);
+  const latestOwnVersion = Array.from(ownHistory.matchAll(/^## (\d+\.\d+\.\d+)$/gm), match => match[1])
+    .find(version => version.localeCompare(installed, "en", { numeric: true }) <= 0);
+  assert.equal(firstPage[0], latestOwnVersion ? "Odisigner PDF " + latestOwnVersion : "Folio 1.16.1");
   assert.equal(await whatsNew.locator("details[open]").count(), 1);
   await summaries.nth(1).click();
   assert.ok(await whatsNew.locator("details").nth(1).locator("li").first().isVisible());
@@ -599,7 +599,7 @@ try {
   await newer.click();
   assert.deepEqual(await summaries.allTextContents(), firstPage);
   assert.equal(await whatsNew.getByRole("link", { name: "View releases on GitHub" }).getAttribute("href"),
-    "https://github.com/Forward-Future/folio-releases/releases");
+    "https://github.com/PedroHenriquePdR/odisigner-pdf/releases");
   await page.keyboard.press("Escape");
   await page.getByRole("dialog", { name: "Settings" }).waitFor();
   await page.keyboard.press("Escape");
@@ -712,7 +712,7 @@ try {
   console.log("ok  an open search warns while recognition runs, then highlights newly recognized text");
 
   // Saving a copy puts the recognized text into the file: reopened, it has the text at once and is not offered again.
-  const scannedCopy = path.join(env.FOLIO_TEST_USER_DATA, "scanned-copy.pdf");
+  const scannedCopy = path.join(env.ODISIGNER_TEST_USER_DATA, "scanned-copy.pdf");
   await app.evaluate(({ session }, file) => {
     globalThis.folioScanSaved = new Promise((resolve) => session.defaultSession.once("will-download", (_event, item) => {
       item.setSavePath(file);
@@ -731,14 +731,14 @@ try {
   await page.waitForTimeout(2000); // a scan is looked for after the page is shown
   assert.equal(await page.getByText("This looks like a scan").count(), 0);
   console.log("ok  saved copy carries the recognized text");
-  await docs.getByRole("tab", { name: "Folio sample.pdf", exact: true }).click();
-  await docs.getByRole("tab", { name: "Folio sample.pdf", selected: true }).waitFor();
+  await docs.getByRole("tab", { name: "Odisigner PDF sample.pdf", exact: true }).click();
+  await docs.getByRole("tab", { name: "Odisigner PDF sample.pdf", selected: true }).waitFor();
   await docs.getByRole("button", { name: "Close scanned-copy.pdf", exact: true }).click();
   await docs.getByRole("button", { name: "Close scanned-sample.pdf", exact: true }).click();
 
   await page.waitForTimeout(500);
   await page.screenshot({ path: path.join(shots, `smoke-${process.platform}.png`) });
-  await checkReaderTools(app, page, env.FOLIO_TEST_USER_DATA, shots);
+  await checkReaderTools(app, page, env.ODISIGNER_TEST_USER_DATA, shots);
 
   // Thumbnails keep each page's shape and relative size: letter portrait, letter landscape, and an 11x17 sheet.
   const mixed = pdfWithPageSizes([[612, 792], [792, 612], [1224, 792]]);
@@ -747,7 +747,7 @@ try {
   await page.window.waitForFunction(() => document.title.startsWith("Mixed sizes.pdf"), null, { timeout: 15_000 });
   await page.getByRole("button", { name: "More", exact: true }).click();
   await page.getByRole("menuitem", { name: /^Print\b/ }).click();
-  const recordPrint = process.env.FOLIO_PRINT_VIDEO === "1";
+  const recordPrint = process.env.ODISIGNER_PRINT_VIDEO === "1";
   if (recordPrint) {
     await printDialog.getByRole("img", { name: "Preview of page 1" }).waitFor();
     const size = await page.window.evaluate(() => ({ width: innerWidth, height: innerHeight }));
@@ -814,9 +814,9 @@ try {
   await page.getByRole("button", { name: "Cancel" }).click();
   console.log("ok  organized thumbnails keep each page's shape:", rows.map((r) => `page ${r.page} ${Math.round(r.width)}x${Math.round(r.height)}`).join(", "));
 
-  // A Word document opens converted to PDF (by Word, LibreOffice, or Folio itself, whichever the computer has),
+  // A Word document opens converted to PDF (by Word, LibreOffice, or Odisigner PDF itself, whichever the computer has),
   // and the PDF is saved next to it. Opening the document again reuses that PDF.
-  const folder = mkdtempSync(path.join(tmpdir(), "folio-word-"));
+  const folder = mkdtempSync(path.join(tmpdir(), "odisigner-pdf-word-"));
   const docx = path.join(folder, "Quarterly report.docx");
   writeFileSync(docx, await wordDocument("Quarterly report from Word"));
   const neighbor = path.join(folder, "Quarterly report.pdf");
@@ -832,7 +832,7 @@ try {
       return reader?.title.startsWith(name) || reader?.querySelector(".toast.error")?.textContent;
     }, expectedName, { timeout: 150_000 }).catch((error) => error);
     if (settled instanceof Error || !(await page.title()).startsWith(expectedName)) {
-      const log = path.join(env.FOLIO_TEST_USER_DATA, "convert.log");
+      const log = path.join(env.ODISIGNER_TEST_USER_DATA, "convert.log");
       console.log(await page.locator(".toast").textContent().catch(() => "(no message)"));
       console.log(existsSync(log) ? readFileSync(log, "utf8") : "(no convert.log)");
       throw settled instanceof Error ? settled : new Error("the Word document didn't convert");
@@ -860,7 +860,7 @@ try {
   await page.keyboard.press("Escape");
   console.log("ok  a pasted link waits in Open from URL");
 
-  // Questions Folio asks in the main process are answered here, and links are recorded instead of reaching the browser.
+  // Questions Odisigner PDF asks in the main process are answered here, and links are recorded instead of reaching the browser.
   await app.evaluate(({ dialog, shell }) => {
     const check = globalThis.folioCheck = { asked: [], opened: [], answer: 1 };
     dialog.showMessageBox = async (_window, options) => { check.asked.push(options.message); return { response: check.answer }; };
@@ -872,7 +872,7 @@ try {
     return app.evaluate(() => globalThis.folioCheck);
   };
 
-  // A link from a document opens in the browser only after the user has seen where it goes; Folio's own links just open.
+  // A link from a document opens in the browser only after the user has seen where it goes; Odisigner PDF's own links just open.
   await page.evaluate(() => window.open("https://example.com/invoice", "_blank"));
   assert.deepEqual(await settled(1), { asked: ["Open example.com in your browser?"], opened: [], answer: 1 });
   await answer(0);
@@ -984,7 +984,7 @@ try {
     });
     ipcMain.handle("folio:ai-cancel", (_event, id) => { ai.cancelled.push(id); return true; });
   });
-  await page.evaluate(() => localStorage.setItem("folio:ai-provider", "claude"));
+  await page.evaluate(() => localStorage.setItem("odisigner-pdf:ai-provider", "claude"));
   const aiPanel = page.getByRole("complementary", { name: "Ask AI" });
   const askAndClose = async (question, reply) => {
     const asked = await app.evaluate((_electron, reply) => { globalThis.folioAi.reply = reply; return globalThis.folioAi.asked.length; }, reply);
@@ -1015,7 +1015,7 @@ try {
   await page.getByRole("tab", { name: /^Notes/ }).click();
   const documentNote = page.getByLabel("Notes about this document");
   await documentNote.fill("Note in the other tab");
-  const readerName = await page.evaluate(() => document.title.replace(/ — Folio$/, ""));
+  const readerName = await page.evaluate(() => document.title.replace(/ — Odisigner PDF$/, ""));
   await page.keyboard.press("ControlOrMeta+t");
   await page.getByRole("button", { name: "More", exact: true }).click();
   await page.getByRole("menuitem", { name: /^Settings/ }).click();
@@ -1077,7 +1077,7 @@ try {
   await page.getByRole("button", { name: "Clear all", exact: true }).waitFor();
   const database = async (action) => page.evaluate(async (action) => {
     const db = await new Promise((resolve, reject) => {
-      const request = indexedDB.open("folio");
+      const request = indexedDB.open("odisigner-pdf");
       request.onsuccess = () => resolve(request.result);
       request.onerror = () => reject(request.error);
     });

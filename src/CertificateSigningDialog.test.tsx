@@ -83,7 +83,12 @@ test("a visible stamp needs an explicit location; signing without one sends only
   await selectCertificate(other.id);
   expect(submitButton().disabled).toBe(true);
   expect(host.querySelector<HTMLInputElement>('input[type="checkbox"]')?.checked).toBe(true);
-  expect(host.textContent).toContain("123.456.789-09");
+  const selected = host.querySelector("input[type=radio]:checked")!.closest("label")!;
+  expect(selected.querySelector("strong")?.textContent).toBe(other.holder);
+  expect(selected.querySelector("small")?.textContent).toBe("Issued by " + other.issuer);
+  const stamp = host.querySelector(".certificate-sample svg")?.getAttribute("aria-label");
+  expect(stamp).toMatch(/^Assinado digitalmente\. Maria\. CPF: 123\.456\.789-09\./);
+  expect(stamp).toMatch(/ICP-Brasil$/);
   await submit();
   expect(sign).not.toHaveBeenCalled();
   await toggleStamp();

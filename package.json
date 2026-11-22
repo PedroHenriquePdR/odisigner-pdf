@@ -1,5 +1,5 @@
 {
-  "name": "folio-pdf-reader",
+  "name": "odisigner-pdf",
   "private": true,
   "version": "1.16.1",
   "type": "module",
@@ -14,7 +14,7 @@
     "preview": "vite preview",
     "preapp": "npm run build:certsign",
     "app": "npm run build && electron .",
-    "dist:win": "npm run build && electron-builder --win nsis portable",
+    "dist:win": "npm run build && electron-builder --win nsis portable --publish never",
     "release": "node scripts/release.mjs",
     "dist:mac": "npm run build && electron-builder --mac --publish never",
     "dist:linux": "npm run build && electron-builder --linux --publish never",
@@ -65,17 +65,17 @@
     "vite": "^8.3.6",
     "vitest": "^4.1.12"
   },
-  "productName": "Folio",
+  "productName": "Odisigner PDF",
   "description": "A simple, clean PDF reader for Windows, macOS, and Linux",
   "license": "MIT",
-  "homepage": "https://github.com/Forward-Future/folio",
+  "homepage": "https://github.com/PedroHenriquePdR/odisigner-pdf",
   "bugs": {
-    "url": "https://github.com/Forward-Future/folio/issues"
+    "url": "https://github.com/PedroHenriquePdR/odisigner-pdf/issues"
   },
   "main": "electron/main.cjs",
   "build": {
-    "appId": "app.folio.reader",
-    "productName": "Folio",
+    "appId": "io.github.pedrohenriquepdr.odisignerpdf",
+    "productName": "Odisigner PDF",
     "beforePack": "./scripts/build-certificate-signer.mjs",
     "electronLanguages": [
       "en-US"
@@ -103,26 +103,17 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "Folio",
-      "artifactName": "Folio-Setup.exe"
+      "shortcutName": "Odisigner PDF",
+      "artifactName": "Odisigner-PDF-Setup.exe"
     },
     "portable": {
-      "artifactName": "Folio-Portable.exe"
+      "artifactName": "Odisigner-PDF-Portable.exe"
     },
-    "fileAssociations": [
-      {
-        "ext": "pdf",
-        "name": "PDF Document",
-        "description": "PDF Document",
-        "role": "Viewer",
-        "icon": "build/icon.png"
-      }
-    ],
     "publish": [
       {
         "provider": "github",
-        "owner": "Forward-Future",
-        "repo": "folio-releases",
+        "owner": "PedroHenriquePdR",
+        "repo": "odisigner-pdf",
         "releaseType": "release"
       }
     ],
@@ -131,8 +122,8 @@
         "from": "native-bin/pack/${os}/${arch}",
         "to": "certsign",
         "filter": [
-          "folio-certsign",
-          "folio-certsign.exe"
+          "odisigner-certsign",
+          "odisigner-certsign.exe"
         ]
       },
       {
@@ -196,6 +187,13 @@
       "icon": "build/icon.png",
       "fileAssociations": [
         {
+          "ext": "pdf",
+          "name": "PDF Document",
+          "role": "Viewer",
+          "rank": "Alternate",
+          "icon": "build/icon.png"
+        },
+        {
           "ext": [
             "docx",
             "doc"
@@ -207,10 +205,10 @@
       ],
       "identity": "-",
       "hardenedRuntime": false,
-      "artifactName": "Folio-mac.${ext}"
+      "artifactName": "Odisigner-PDF-mac.${ext}"
     },
     "dmg": {
-      "artifactName": "Folio-mac.dmg"
+      "artifactName": "Odisigner-PDF-mac.dmg"
     },
     "linux": {
       "target": [
@@ -220,36 +218,33 @@
       "category": "Office",
       "icon": "build/icon.png",
       "synopsis": "A simple, clean PDF reader",
-      "maintainer": "Forward Future <748450+mberman84@users.noreply.github.com>",
+      "maintainer": "PedroHenriquePdR <57451957+PedroHenriquePdR@users.noreply.github.com>",
       "mimeTypes": [
         "application/pdf",
         "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
         "application/msword"
       ],
-      "executableName": "folio",
-      "syncDesktopName": true,
-      "extraResources": [
-        {
-          "from": "build/linux/folio-archive-keyring.gpg",
-          "to": "folio-archive-keyring.gpg"
-        }
-      ]
+      "executableName": "odisigner-pdf",
+      "syncDesktopName": true
     },
     "appImage": {
-      "artifactName": "Folio-linux-x86_64.AppImage"
+      "artifactName": "Odisigner-PDF-linux-x86_64.AppImage"
     },
     "deb": {
-      "artifactName": "Folio-linux-amd64.deb",
+      "artifactName": "Odisigner-PDF-linux-amd64.deb",
       "afterInstall": "build/linux/after-install.tpl",
       "afterRemove": "build/linux/after-remove.tpl"
     }
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/Forward-Future/folio.git"
+    "url": "https://github.com/PedroHenriquePdR/odisigner-pdf.git"
   },
-  "author": "Forward Future",
-  "desktopName": "folio-pdf-reader.desktop",
+  "author": {
+    "name": "PedroHenriquePdR",
+    "email": "57451957+PedroHenriquePdR@users.noreply.github.com"
+  },
+  "desktopName": "odisigner-pdf.desktop",
   "overrides": {
     "katex": "$katex"
   }

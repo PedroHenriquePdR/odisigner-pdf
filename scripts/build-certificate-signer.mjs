@@ -13,9 +13,9 @@ function runGo(platform, arch, args) {
   const goOS = { darwin: "darwin", linux: "linux", win32: "windows" }[platform];
   const goArch = { x64: "amd64", arm64: "arm64" }[arch];
   if (!goOS || !goArch || (platform !== "darwin" && arch !== "x64")) {
-    throw new Error(`Unsupported Folio certificate signer target: ${platform}/${arch}`);
+    throw new Error(`Unsupported Odisigner PDF certificate signer target: ${platform}/${arch}`);
   }
-  // Using the go.mod version even on a newer developer machine preserves Folio's macOS 12 minimum.
+  // Using the go.mod version even on a newer developer machine preserves Odisigner PDF's macOS 12 minimum.
   const version = readFileSync(path.join(moduleDir, "go.mod"), "utf8").match(/^go (\d+\.\d+\.\d+)\s*$/m)?.[1];
   if (!version) throw new Error("Set the exact Go patch version in native/certsign/go.mod.");
   const env = { ...process.env, GOTOOLCHAIN: `go${version}`, GOWORK: "off", GOOS: goOS, GOARCH: goArch, CGO_ENABLED: "1" };
@@ -30,7 +30,7 @@ function runGo(platform, arch, args) {
 
 function buildSigner(platform, arch, directory) {
   mkdirSync(directory, { recursive: true });
-  const executable = path.join(directory, platform === "win32" ? "folio-certsign.exe" : "folio-certsign");
+  const executable = path.join(directory, platform === "win32" ? "odisigner-certsign.exe" : "odisigner-certsign");
   runGo(platform, arch, ["build", "-mod=readonly", "-trimpath", "-buildvcs=false", "-o", executable, "."]);
   return executable;
 }

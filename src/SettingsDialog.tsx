@@ -10,7 +10,7 @@ import type { ScanLanguage } from "./scanLanguage";
 import { Icon } from "./icons";
 import { clearStoredData, countStoredData, onStoredDataCleared, type StoredCategory } from "./recent";
 
-/** One place for every Folio preference. */
+/** One place for every reader preference. */
 interface Props {
   initialSection?: "General" | "Ask AI";
   theme: string;
@@ -76,9 +76,9 @@ function Choice<T extends string>({ value, options, onChange, label }: { value: 
 
 const storedCategories = {
   notes: { label: "Saved annotations", action: "Clear annotations", question: "Clear all saved annotations?",
-    detail: "This permanently removes the highlights, drawings, text boxes, notes, and bookmarks Folio saved on this device. Your PDF files are kept." },
+    detail: "This permanently removes the highlights, drawings, text boxes, notes, and bookmarks Odisigner PDF saved on this device. Your PDF files are kept." },
   ai: { label: "Ask AI conversations", action: "Clear chats", question: "Clear all saved chats?",
-    detail: "This permanently removes the Ask AI conversations Folio saved on this device." },
+    detail: "This permanently removes the Ask AI conversations Odisigner PDF saved on this device." },
 } as const;
 
 function StoredData() {
@@ -188,7 +188,7 @@ export function SettingsDialog({ initialSection = "General", theme, onTheme, nig
 
   // Signature
   const [savedSignature, setSavedSignature] = useState(() => {
-    try { return !!localStorage.getItem("folio:signature"); } catch { return false; }
+    try { return !!localStorage.getItem("odisigner-pdf:signature"); } catch { return false; }
   });
 
   return (
@@ -225,7 +225,7 @@ export function SettingsDialog({ initialSection = "General", theme, onTheme, nig
             <Row label="Provider">
               <select aria-label="Ask AI provider" className="ai-provider" value={provider} onChange={event => {
                 const next = event.target.value as AiProvider;
-                setProvider(next); setError(null); saveAiPreference("folio:ai-provider", next);
+                setProvider(next); setError(null); saveAiPreference("odisigner-pdf:ai-provider", next);
               }}>{Object.entries(PROVIDERS).map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select>
             </Row>
             {provider === "chatgpt" && <Row
@@ -278,7 +278,7 @@ export function SettingsDialog({ initialSection = "General", theme, onTheme, nig
             ? "Saved on this computer (unencrypted) for quick signing."
             : "None. You can choose to remember one when you sign a document."}>
             <button className="btn ghost" disabled={!savedSignature} onClick={() => {
-              try { localStorage.removeItem("folio:signature"); setSavedSignature(false); }
+              try { localStorage.removeItem("odisigner-pdf:signature"); setSavedSignature(false); }
               catch { setError("Couldn't forget the signature. Please try again."); }
             }}>Forget</button>
           </Row>
@@ -290,8 +290,8 @@ export function SettingsDialog({ initialSection = "General", theme, onTheme, nig
               <Row label="Automatic updates" hint={autoUpdate === false
                 ? "Off: no background checks or downloads. You can still check manually."
                 : notifyOnly
-                  ? "Folio checks for new versions and lets you know; download them from the releases page."
-                  : "Downloads updates in the background and installs them when Folio closes."}>
+                  ? "Odisigner PDF lets you know when a new version is available on GitHub."
+                  : "Downloads updates in the background and installs them when Odisigner PDF closes."}>
                 <Switch label="Automatic updates" checked={autoUpdate === true} disabled={autoUpdate === null || savingUpdate} onChange={async (on) => {
                   setSavingUpdate(true);
                   setError(null);
@@ -301,7 +301,7 @@ export function SettingsDialog({ initialSection = "General", theme, onTheme, nig
                 }} />
               </Row>
             )}
-            <Row label={`Folio ${info?.version ?? ""}`.trim()} hint={updateSummary(status) || (status.checkedAt ? `Last checked ${new Date(status.checkedAt).toLocaleString()}` : undefined)}>
+            <Row label={`Odisigner PDF ${info?.version ?? ""}`.trim()} hint={updateSummary(status) || (status.checkedAt ? `Last checked ${new Date(status.checkedAt).toLocaleString()}` : undefined)}>
               {updatable ? (
                 <button className="btn ghost" disabled={status.state === "checking" || status.state === "downloading"}
                   onClick={() => status.state === "ready" ? desktop.installUpdate() : status.state === "available" ? void desktop.openDownload() : desktop.checkForUpdates()}>
@@ -313,7 +313,7 @@ export function SettingsDialog({ initialSection = "General", theme, onTheme, nig
         )}
 
         {section === "General" && <Section title="About">
-          <Row label="What's new" hint="Changes in each version of Folio.">
+          <Row label="What's new" hint="Odisigner PDF changes and release notes from the original Folio project.">
             <button className="btn ghost" onClick={onOpenChangelog}>View changelog</button>
           </Row>
         </Section>}

@@ -45,8 +45,8 @@ export class DocumentTabs {
     if (this.linkHintSeen) return false;
     this.linkHintSeen = true;
     try {
-      if (localStorage.getItem("folio:link-return-hint")) return false;
-      localStorage.setItem("folio:link-return-hint", "1");
+      if (localStorage.getItem("odisigner-pdf:link-return-hint")) return false;
+      localStorage.setItem("odisigner-pdf:link-return-hint", "1");
     } catch { /* Once per window when storage is unavailable. */ }
     return true;
   }
@@ -57,7 +57,7 @@ export class DocumentTabs {
   private changed() {
     this.revision++;
     const selected = this.entry(this.active);
-    document.title = selected?.name ? selected.name + " — Folio" : "Folio";
+    document.title = selected?.name ? selected.name + " — Odisigner PDF" : "Odisigner PDF";
     for (const fn of this.listeners) fn();
   }
   private entry(key: number) { return this.entries.find(tab => tab.key === key); }

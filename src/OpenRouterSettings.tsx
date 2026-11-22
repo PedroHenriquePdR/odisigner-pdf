@@ -76,7 +76,7 @@ export function OpenRouterSettings({ ai, configured, onConfigured }: { ai: Folio
       onConfigured(!!result.configured);
       setEditing(false);
       setNotice(action === "check" ? "Connection verified." : "");
-      if (action !== "check") saveAiPreference("folio:ai-key-revision", crypto.randomUUID());
+      if (action !== "check") saveAiPreference("odisigner-pdf:ai-key-revision", crypto.randomUUID());
     } catch { setError("Couldn't update the OpenRouter key. Try again."); }
     finally { setBusy(false); }
   };
@@ -98,6 +98,6 @@ export function OpenRouterSettings({ ai, configured, onConfigured }: { ai: Folio
     </form>}
     {notice && <p role="status" className="settings-hint">{notice}</p>}
     {error && <p role="alert" className="form-error">{error}</p>}
-    {configured && <ModelPicker storageKey="folio:ai-model:openrouter" load={ai.openRouterModels} validId={id => ROUTER_ID.test(id)} idExample="provider/model" />}
+    {configured && <ModelPicker storageKey="odisigner-pdf:ai-model:openrouter" load={ai.openRouterModels} validId={id => ROUTER_ID.test(id)} idExample="provider/model" />}
   </div>;
 }

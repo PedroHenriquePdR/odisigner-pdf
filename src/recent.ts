@@ -11,7 +11,7 @@ export interface RecentFile {
   data: Blob;
 }
 
-const DB_NAME = "folio";
+const DB_NAME = "odisigner-pdf";
 const STORE = "recent";
 const LEGACY = "recentByName";
 const NOTES = "notes";
@@ -22,7 +22,7 @@ const MAX_RECENT = 8;
 export const MAX_RECENT_FILE_BYTES = 50 * 1024 * 1024;
 let connection: Promise<IDBDatabase> | null = null;
 
-export function openFolioDatabase(): Promise<IDBDatabase> {
+export function openLibraryDatabase(): Promise<IDBDatabase> {
   if (connection) return connection;
   connection = new Promise((resolve, reject) => {
     const req = indexedDB.open(DB_NAME, 7);
@@ -53,7 +53,7 @@ export function openFolioDatabase(): Promise<IDBDatabase> {
 }
 
 export async function tx<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T>, store = STORE): Promise<T> {
-  const db = await openFolioDatabase();
+  const db = await openLibraryDatabase();
   return new Promise((resolve, reject) => {
     const transaction = db.transaction(store, mode);
     const req = fn(transaction.objectStore(store));
@@ -138,7 +138,7 @@ export async function saveRecent(file: RecentFile) {
 
 export async function updateLastPage(id: string, lastPage: number) {
   try {
-    const database = await openFolioDatabase();
+    const database = await openLibraryDatabase();
     await new Promise<void>((resolve, reject) => {
       const transaction = database.transaction(STORE, "readwrite");
       const store = transaction.objectStore(STORE);
@@ -155,14 +155,14 @@ export async function updateLastPage(id: string, lastPage: number) {
 
 // Active readers must not write old OCR back after the user removes it in another tab.
 export function ocrEpoch(id: string) {
-  try { return `${localStorage.getItem("folio:ocr:all") ?? ""}|${localStorage.getItem(`folio:ocr:${id}`) ?? ""}`; }
+  try { return `${localStorage.getItem("odisigner-pdf:ocr:all") ?? ""}|${localStorage.getItem(`odisigner-pdf:ocr:${id}`) ?? ""}`; }
   catch { return null; }
 }
 function invalidateOcr(id?: string) {
   // When storage cannot be read, OCR writes are already disabled. If it can be read but not changed, fail
   // rather than allowing an open reader to restore data after deletion.
   if (ocrEpoch(id ?? "") === null) return;
-  localStorage.setItem(id ? `folio:ocr:${id}` : "folio:ocr:all", `${Date.now()}-${Math.random()}`);
+  localStorage.setItem(id ? `odisigner-pdf:ocr:${id}` : "odisigner-pdf:ocr:all", `${Date.now()}-${Math.random()}`);
 }
 
 /** Removes saved OCR without deleting recent documents, annotations, or conversations. */
@@ -174,7 +174,7 @@ export async function clearRecognizedText() {
 export async function clearRecent() {
   invalidateOcr();
   try {
-    const db = await openFolioDatabase();
+    const db = await openLibraryDatabase();
     const stores = db.objectStoreNames.contains(LEGACY) ? [STORE, LEGACY, OCR] : [STORE, OCR];
     await new Promise<void>((resolve, reject) => {
       const transaction = db.transaction(stores, "readwrite");
@@ -190,7 +190,7 @@ export async function clearRecent() {
 export async function removeRecent(id: string) {
   invalidateOcr(id);
   try {
-    const db = await openFolioDatabase();
+    const db = await openLibraryDatabase();
     await new Promise<void>((resolve, reject) => {
       const transaction = db.transaction([STORE, OCR], "readwrite");
       transaction.objectStore(STORE).delete(id);
@@ -228,7 +228,7 @@ export interface DocNotes {
 }
 
 export type StoredCategory = typeof NOTES | typeof AI;
-const CLEAR_CHANNEL = "folio:stored-data-cleared";
+const CLEAR_CHANNEL = "odisigner-pdf:stored-data-cleared";
 
 export function onStoredDataCleared(listener: (category: StoredCategory, generation: number) => void) {
   const channel = new BroadcastChannel(CLEAR_CHANNEL);
@@ -245,7 +245,7 @@ export async function countStoredData() {
 // can then never write a cleared annotation or conversation back, even before its notification arrives.
 async function withGeneration<T>(category: StoredCategory, mode: IDBTransactionMode,
   run: (store: IDBObjectStore, generation: number, generations: IDBObjectStore) => IDBRequest<T> | void) {
-  const db = await openFolioDatabase();
+  const db = await openLibraryDatabase();
   return new Promise<{ value: T | undefined; generation: number }>((resolve, reject) => {
     const transaction = db.transaction([category, "clearGenerations"], mode);
     const generations = transaction.objectStore("clearGenerations");

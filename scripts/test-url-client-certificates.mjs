@@ -12,13 +12,13 @@ import { electronPath } from "./electron-path.mjs";
 import { readerPage } from "./reader-page.mjs";
 
 const root = path.resolve(import.meta.dirname, "..");
-const dir = mkdtempSync(path.join(tmpdir(), "folio-url-tls-"));
-const issuer = "Folio test " + randomUUID();
+const dir = mkdtempSync(path.join(tmpdir(), "odisigner-pdf-url-tls-"));
+const issuer = "Odisigner PDF test " + randomUUID();
 const read = name => readFileSync(path.join(dir, name));
 const openssl = (...args) => execFileSync("openssl", args, { cwd: dir, stdio: "pipe", windowsHide: true });
 const password = randomUUID();
 // Only disposable hosted Windows runners install the generated leaf identity. Local runs never modify an OS store.
-const installIdentity = process.platform === "win32" && process.env.FOLIO_TEST_CLIENT_IDENTITY === "1"
+const installIdentity = process.platform === "win32" && process.env.ODISIGNER_TEST_CLIENT_IDENTITY === "1"
   && process.env.RUNNER_ENVIRONMENT === "github-hosted";
 const certutil = (...args) => execFileSync("certutil.exe", ["-user", ...args], { cwd: dir, stdio: "pipe", windowsHide: true });
 
@@ -31,7 +31,7 @@ try {
   ].join("\n"));
   openssl("req", "-new", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1", "-subj", "/CN=" + issuer,
     "-config", "cert.cnf", "-extensions", "server", "-keyout", "server.key", "-out", "server.pem");
-  openssl("req", "-new", "-newkey", "rsa:2048", "-nodes", "-subj", "/CN=Folio test client",
+  openssl("req", "-new", "-newkey", "rsa:2048", "-nodes", "-subj", "/CN=Odisigner PDF test client",
     "-config", "cert.cnf", "-keyout", "client.key", "-out", "client.csr");
   openssl("x509", "-req", "-in", "client.csr", "-CA", "server.pem", "-CAkey", "server.key", "-CAcreateserial",
     "-days", "1", "-extfile", "cert.cnf", "-extensions", "client", "-out", "client.pem");
@@ -63,13 +63,14 @@ try {
 
   // Trust only this generated server key inside the off-screen test app.
   const spki = createHash("sha256").update(new X509Certificate(cert).publicKey.export({ type: "spki", format: "der" })).digest("base64");
-  const env = { ...process.env, FOLIO_TEST_HIDDEN: "1", FOLIO_TEST_USER_DATA: path.join(dir, "profile") };
+  const env = { ...process.env, ODISIGNER_TEST_HIDDEN: "1", ODISIGNER_TEST_USER_DATA: path.join(dir, "profile") };
   delete env.ELECTRON_RUN_AS_NODE;
   app = await _electron.launch({ executablePath: electronPath(env), env,
     args: [root, "--mute-audio", "--ignore-certificate-errors-spki-list=" + spki,
       ...(process.platform === "linux" && process.getuid?.() === 0 ? ["--no-sandbox"] : [])] });
   const page = readerPage(await app.firstWindow());
   await page.getByRole("button", { name: /Try a sample/ }).waitFor();
+  assert.equal(await page.evaluate(() => location.origin), "app://odisigner-pdf");
   await app.evaluate(({ app, dialog }, authority) => {
     dialog.showMessageBox = async () => ({ response: 0 });
     globalThis.importChallenges = [];
@@ -92,7 +93,7 @@ try {
     assert.ok(challenges.includes("download") && challenges.includes("capture"), JSON.stringify(challenges));
     // A new, unrelated Electron session still negotiates the runner's test identity by default.
     await app.evaluate(async ({ session }, url) => {
-      const response = await session.fromPartition("folio-cert-control").fetch(url, { credentials: "include" });
+      const response = await session.fromPartition("odisigner-pdf-cert-control").fetch(url, { credentials: "include" });
       await response.arrayBuffer();
     }, origin + "/electron-control");
     assert.equal(requests.find(req => req.path === "/electron-control")?.peer, new X509Certificate(read("client.pem")).fingerprint256);

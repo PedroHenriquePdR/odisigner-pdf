@@ -9,9 +9,9 @@ import (
 	"github.com/sukujgrg/go-certstore"
 )
 
-// go.mjs applies Folio's cache-only chain lookup to the pinned OS backends.
+// go.mjs applies Odisigner PDF's cache-only chain lookup to the pinned OS backends.
 // An ordinary unpatched build must never silently enable network fetching.
-const _ = certstore.FolioOfflineChains
+const _ = certstore.OdisignerOfflineChains
 
 func openSystemStore(ctx context.Context, _ string) (certstore.Store, error) {
 	if runtime.GOOS == "windows" {

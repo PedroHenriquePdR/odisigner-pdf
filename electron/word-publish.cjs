@@ -16,11 +16,11 @@ $identity = [Security.Principal.WindowsIdentity]::GetCurrent().User
 $acl = [Security.AccessControl.FileSecurity]::new()
 $acl.SetAccessRuleProtection($true, $false)
 $acl.AddAccessRule([Security.AccessControl.FileSystemAccessRule]::new($identity, 'FullControl', 'Allow'))
-$inputFile = [IO.File]::OpenRead($env:FOLIO_SOURCE)
+$inputFile = [IO.File]::OpenRead($env:ODISIGNER_SOURCE)
 $created = $false
 try {
   $rights = [Security.AccessControl.FileSystemRights]'Write, ReadPermissions'
-  $outputFile = [IO.FileStream]::new($env:FOLIO_TARGET, 'CreateNew', $rights, 'None', 65536, 'None', $acl)
+  $outputFile = [IO.FileStream]::new($env:ODISIGNER_TARGET, 'CreateNew', $rights, 'None', 65536, 'None', $acl)
   $created = $true
   try {
     if (-not $outputFile.GetAccessControl().AreAccessRulesProtected) { throw 'Cannot keep this PDF private.' }
@@ -29,7 +29,7 @@ try {
   for ($i = 1; $i -le 99; $i++) {
     $suffix = if ($i -eq 1) { '' } else { " ($i)" }
     try {
-      [IO.File]::Move($env:FOLIO_TARGET, $env:FOLIO_STEM + $suffix + '.pdf')
+      [IO.File]::Move($env:ODISIGNER_TARGET, $env:ODISIGNER_STEM + $suffix + '.pdf')
       $created = $false
       Write-Output $i
       break
@@ -37,7 +37,7 @@ try {
   }
 } finally {
   $inputFile.Dispose()
-  if ($created) { [IO.File]::Delete($env:FOLIO_TARGET) }
+  if ($created) { [IO.File]::Delete($env:ODISIGNER_TARGET) }
 }
 `;
 
@@ -61,8 +61,8 @@ async function publish({ location, ready }) {
 
   if (process.platform === "win32") {
     const { stdout } = await promisify(execFile)(systemPowerShell(), ["-NoLogo", "-NoProfile", "-NonInteractive", "-Command", PRIVATE_COPY], {
-      windowsHide: true, timeout: 60_000, env: { ...process.env, FOLIO_SOURCE: ready, FOLIO_STEM: path.parse(location.name).name,
-        FOLIO_TARGET: ".folio-" + crypto.randomUUID() + ".tmp" },
+      windowsHide: true, timeout: 60_000, env: { ...process.env, ODISIGNER_SOURCE: ready, ODISIGNER_STEM: path.parse(location.name).name,
+        ODISIGNER_TARGET: ".odisigner-pdf-" + crypto.randomUUID() + ".tmp" },
     });
     return Number(stdout.trim()) || null;
   }

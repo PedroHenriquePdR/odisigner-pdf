@@ -20,17 +20,17 @@ export function CustomEndpointSettings({ ai, status, onStatus }: { ai: FolioAi; 
       const result = await ai.customEndpoint(action, input);
       if (!result.ok || !result.status) { setError(result.error || "Couldn't update the endpoint."); return; }
       // A model ID belongs to one server, so a new address starts with a fresh choice.
-      if (result.status.baseUrl !== status.baseUrl) saveAiPreference("folio:ai-model:custom", "");
+      if (result.status.baseUrl !== status.baseUrl) saveAiPreference("odisigner-pdf:ai-model:custom", "");
       onStatus(result.status);
       setEditing(false);
       setNotice(action === "check" ? "Connection verified." : "");
-      if (action !== "check") saveAiPreference("folio:ai-key-revision", crypto.randomUUID());
+      if (action !== "check") saveAiPreference("odisigner-pdf:ai-key-revision", crypto.randomUUID());
     } catch { setError("Couldn't update the endpoint. Try again."); }
     finally { setBusy(false); }
   };
   return <div className="router-settings">
     <p className="settings-hint">Use any server that accepts OpenAI-style Chat Completions: a provider's API, a company gateway, or a model running on
-      this computer. Addresses must use https, except on this computer or your local network, where Folio asks first. When you ask, that
+      this computer. Addresses must use https, except on this computer or your local network, where Odisigner PDF asks first. When you ask, that
       server receives the text you ask about and the conversation. Its own terms and billing apply.</p>
     {status.configured && !editing ? <div className="settings-row">
       <div className="settings-label"><span>Endpoint</span><small title={status.baseUrl}>{status.baseUrl}{status.hasKey ? " · key stored securely on this device" : ""}</small></div>
@@ -51,7 +51,7 @@ export function CustomEndpointSettings({ ai, status, onStatus }: { ai: FolioAi; 
     </form>}
     {notice && <p role="status" className="settings-hint">{notice}</p>}
     {error && <p role="alert" className="form-error">{error}</p>}
-    {status.configured && <ModelPicker key={status.baseUrl} storageKey="folio:ai-model:custom" load={ai.customModels}
+    {status.configured && <ModelPicker key={status.baseUrl} storageKey="odisigner-pdf:ai-model:custom" load={ai.customModels}
       validId={id => MODEL_ID.test(id)} idExample="llama3.1:8b" />}
   </div>;
 }

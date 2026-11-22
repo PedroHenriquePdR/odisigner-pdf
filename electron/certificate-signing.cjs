@@ -61,7 +61,7 @@ function processCertificatePdf(bytes, sign, signal, appearance) {
   const script = path.join(__dirname, "certificate-pdf-worker.cjs");
   const utility = process.versions.electron && process.type === "browser";
   const worker = utility
-    ? require("electron").utilityProcess.fork(script, [], { serviceName: "Folio PDF signature", stdio: "ignore", execArgv: ["--max-old-space-size=768"] })
+    ? require("electron").utilityProcess.fork(script, [], { serviceName: "Odisigner PDF signature", stdio: "ignore", execArgv: ["--max-old-space-size=768"] })
     : fork(script, [], { serialization: "advanced", stdio: ["ignore", "ignore", "ignore", "ipc"], execArgv: ["--max-old-space-size=768"] });
   const send = value => utility ? worker.postMessage(value) : worker.send(value);
   return new Promise((resolve, reject) => {
@@ -164,7 +164,7 @@ function createCertificateService({ run, confirm, processPdf = processCertificat
 }
 
 function registerCertificateSigning(handle, getWindow, { app, dialog, runHelper = runCertificateHelper } = require("electron")) {
-  const filename = process.platform === "win32" ? "folio-certsign.exe" : "folio-certsign";
+  const filename = process.platform === "win32" ? "odisigner-certsign.exe" : "odisigner-certsign";
   const binary = app.isPackaged ? path.join(process.resourcesPath, "certsign", filename) : path.join(__dirname, "..", "native-bin", filename);
   const service = createCertificateService({
     run: (header, data, signal) => runHelper(binary, header, data, signal),

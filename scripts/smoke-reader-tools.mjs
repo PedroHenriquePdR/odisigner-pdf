@@ -199,7 +199,7 @@ async function checkScanSelection(app, page) {
   await page.keyboard.press("Escape");
   await currentScan.getByText("Grüße", { exact: true }).waitFor({ timeout: 45_000 });
   await currentScan.getByText("niño", { exact: true }).waitFor();
-  assert.equal(await page.evaluate(() => localStorage.getItem("folio:scan-language")), "spa+deu");
+  assert.equal(await page.evaluate(() => localStorage.getItem("odisigner-pdf:scan-language")), "spa+deu");
   await page.keyboard.press(settingsShortcut);
   await picker.click();
   await languages.getByRole("checkbox", { name: "German", exact: true }).uncheck();
@@ -502,15 +502,15 @@ async function checkContentEditing(app, page, folder, shots) {
   const number = page.getByLabel("Page number", { exact: true });
   await number.fill("1"); await number.press("Enter");
   await openEditor();
-  await sheet.getByRole("button", { name: /A short tour of Folio/ }).first().click();
-  await input.fill("A tour of Folio"); await input.press("Enter");
-  await item("A tour of Folio").waitFor();
+  await sheet.getByRole("button", { name: /A short tour of Odisigner PDF/ }).first().click();
+  await input.fill("A tour of Odisigner PDF"); await input.press("Enter");
+  await item("A tour of Odisigner PDF").waitFor();
   await captureDownload(app, path.join(folder, "edited-sample.pdf"));
   await save.click();
   assert.equal(await app.evaluate(() => globalThis.folioReordered), "completed");
   await page.window.waitForFunction(() => document.title.startsWith("Text runs (edited).pdf"));
-  await page.locator('.page[data-page-number="1"] .textLayer').getByText("A tour of Folio", { exact: true }).waitFor();
-  console.log("ok  fragmented embedded-font text in Folio's sample edits as a line and reopens in the reader");
+  await page.locator('.page[data-page-number="1"] .textLayer').getByText("A tour of Odisigner PDF", { exact: true }).waitFor();
+  console.log("ok  fragmented embedded-font text in Odisigner PDF's sample edits as a line and reopens in the reader");
 }
 
 async function checkRightToLeftEditing(app, page, shots) {
@@ -539,7 +539,7 @@ async function checkRightToLeftEditing(app, page, shots) {
   const sheet = page.locator('.page[data-page-number="1"]');
   const latin = sheet.getByRole("button", { name: "Latin", exact: true });
   const input = sheet.getByRole("textbox", { name: "Edit text on page" });
-  const message = page.getByText(/Folio can.t edit right-to-left text/);
+  const message = page.getByText(/Odisigner PDF can.t edit right-to-left text/);
   await latin.waitFor();
   // PDFium may hand the Hebrew back in either order, so find the run by its lock, not its label.
   const locked = sheet.locator(".folio-content-target[data-locked]");
@@ -740,7 +740,7 @@ async function checkLinkHistory(app, page, shots) {
   await link(1, "second").waitFor();
   await page.locator(".viewer-container").evaluate(el => { el.scrollTop = 50; });
   const start = await position(), startZoom = await zoom();
-  const record = process.env.FOLIO_LINK_VIDEO === "1";
+  const record = process.env.ODISIGNER_LINK_VIDEO === "1";
   if (record) {
     await page.window.screencast.start({ path: path.join(shots, "link-history.webm"), size: { width: 1000, height: 800 }, fps: 12 });
     await page.waitForTimeout(800);
@@ -995,7 +995,7 @@ export async function checkReaderTools(app, page, folder, shots) {
   const composer = page.locator(".composer textarea");
   const confirmation = page.getByRole("dialog", { name: "Start a new conversation?" });
   const savedAnswer = () => page.evaluate(answer => new Promise((resolve, reject) => {
-    const request = indexedDB.open("folio");
+    const request = indexedDB.open("odisigner-pdf");
     request.onerror = () => reject(request.error);
     request.onsuccess = () => {
       const db = request.result, rows = db.transaction("ai").objectStore("ai").getAll();

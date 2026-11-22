@@ -113,7 +113,7 @@ export function cleanSignature(source: HTMLCanvasElement, crop: number[], thresh
 
 export function readSignature(): SignatureImage | null {
   try {
-    const value = JSON.parse(localStorage.getItem("folio:signature") || "null");
+    const value = JSON.parse(localStorage.getItem("odisigner-pdf:signature") || "null");
     return value && typeof value.url === "string" && value.url.startsWith("data:image/png;base64,")
       && value.url.length < 4000000 && Number.isFinite(value.width) && Number.isFinite(value.height)
       && value.width > 0 && value.height > 0 ? value : null;

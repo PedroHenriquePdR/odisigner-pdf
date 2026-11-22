@@ -42,8 +42,8 @@ if (target === 'darwin' || target === 'windows') {
     source = patchOnce(source, 'C.SecTrustEvaluateWithError(trust, &cfErr)',
       'if C.SecTrustSetNetworkFetchAllowed(trust, 0) != C.errSecSuccess { return []*x509.Certificate{cert}, nil }\n\tC.SecTrustEvaluateWithError(trust, &cfErr)');
   }
-  source += '\nconst FolioOfflineChains = true\n';
-  const scratch = mkdtempSync(join(tmpdir(), 'folio-offline-certstore-'));
+  source += '\nconst OdisignerOfflineChains = true\n';
+  const scratch = mkdtempSync(join(tmpdir(), 'odisigner-offline-certstore-'));
   const local = join(scratch, 'certstore');
   cpSync(dependency.Dir, local, { recursive: true });
   const patched = join(local, originalFile);

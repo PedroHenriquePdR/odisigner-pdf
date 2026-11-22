@@ -2,17 +2,44 @@
 Unicode true
 RequestExecutionLevel user
 SilentInstall silent
-Name "Folio update test"
+Name "Odisigner PDF update test"
 OutFile "${OUTFILE}"
 !include LogicLib.nsh
 !include "..\build\installer.nsh"
 !define APP_EXECUTABLE_FILENAME "Test Reader.exe"
+!define TEST_CLASSES "Software\OdisignerPDF.Tests\FileAssociations\$9"
 
 Section
   InitPluginsDir
   StrCpy $INSTDIR "$PLUGINSDIR\Installed Reader"
   CreateDirectory "$INSTDIR"
   StrCpy $R0 "$INSTDIR\${APP_EXECUTABLE_FILENAME}"
+  ; Exercise the install and uninstall macros against an isolated classes registry with an existing PDF reader.
+  SetShellVarContext current
+  System::Call 'kernel32::GetCurrentProcessId() i.r9'
+  WriteRegStr HKCU "${TEST_CLASSES}\.pdf" "" "AnotherReader.PDF"
+  WriteRegStr HKCU "${TEST_CLASSES}\.pdf\OpenWithProgids" "AnotherReader.PDF" "keep"
+  !insertmacro registerDocumentTypes "${TEST_CLASSES}" "$R0"
+  ReadRegStr $R1 HKCU "${TEST_CLASSES}\.pdf" ""
+  ReadRegStr $R2 HKCU "${TEST_CLASSES}\OdisignerPDF.PDFDocument\shell\open\command" ""
+  EnumRegValue $R3 HKCU "${TEST_CLASSES}\.docx\OpenWithProgids" 0
+  ${If} $R1 != "AnotherReader.PDF"
+  ${OrIf} $R2 != '"$R0" "%1"'
+  ${OrIf} $R3 != "OdisignerPDF.WordDocument"
+    SetErrorLevel 5
+    Quit
+  ${EndIf}
+  !insertmacro unregisterDocumentTypes "${TEST_CLASSES}"
+  ReadRegStr $R1 HKCU "${TEST_CLASSES}\.pdf\OpenWithProgids" "AnotherReader.PDF"
+  ReadRegStr $R2 HKCU "${TEST_CLASSES}\.pdf" ""
+  ReadRegStr $R3 HKCU "${TEST_CLASSES}\OdisignerPDF.PDFDocument" ""
+  ${If} $R1 != "keep"
+  ${OrIf} $R2 != "AnotherReader.PDF"
+  ${OrIf} $R3 != ""
+    SetErrorLevel 6
+    Quit
+  ${EndIf}
+  DeleteRegKey HKCU "${TEST_CLASSES}"
   CopyFiles /SILENT "$SYSDIR\cmd.exe" "$R0"
   nsExec::Exec '"$R0" /d /c exit 11'
   Pop $R1

@@ -5,13 +5,13 @@ const EMPTY_CONTENTS = `<${"0".repeat(CMS_BYTES * 2)}>`;
 
 const messages = {
   pdf_invalid: "This PDF is damaged or has an invalid document structure.",
-  pdf_encrypted: "Encrypted PDFs cannot be signed in Folio.",
+  pdf_encrypted: "Encrypted PDFs cannot be signed in Odisigner PDF.",
   pdf_already_signed: "This PDF is already signed or certified. Choose an unsigned PDF.",
   pdf_restricted_field: "This form contains a signature field with signing restrictions.",
-  pdf_xfa: "Folio cannot sign XFA forms.",
+  pdf_xfa: "Odisigner PDF cannot sign XFA forms.",
   pdf_a1: "PDF/A-1 does not support this signature. Choose a PDF/A-2 or later copy.",
-  pdf_unsupported: "Folio cannot add a first signature to this PDF format.",
-  pdf_signature_failed: "Folio could not prepare the PDF signature.",
+  pdf_unsupported: "Odisigner PDF cannot add a first signature to this PDF format.",
+  pdf_signature_failed: "Odisigner PDF could not prepare the PDF signature.",
   invalid_placement: "Choose a position and size that fit the page.",
   stamp_glyph: "This font cannot display the holder's name. Turn off the visible stamp to sign.",
   cms_size: "The CMS signature is empty or exceeds 32 KiB.",

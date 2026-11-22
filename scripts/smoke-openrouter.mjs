@@ -8,7 +8,7 @@ export async function checkOpenRouter(app, page) {
   pdf.addPage([480, 520]).drawText("Terns nest along the coast.", { x: 38, y: 435, size: 20 });
   const bytes = Buffer.from(await pdf.save()).toString("base64");
   await app.evaluate(({ webContents, net, safeStorage }, bytes) => {
-    const target = webContents.getAllWebContents().find(c => c.getURL().startsWith("app://folio/"));
+    const target = webContents.getAllWebContents().find(c => c.getURL().startsWith("app://odisigner-pdf/"));
     const fetch = net.fetch;
     const methods = ["isAsyncEncryptionAvailable", "encryptStringAsync", "decryptStringAsync"];
     if (process.platform === "linux") methods.push("getSelectedStorageBackend");

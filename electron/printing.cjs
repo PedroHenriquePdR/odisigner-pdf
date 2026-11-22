@@ -24,7 +24,7 @@ function validatePrintJob(job) {
 
 function printHtml(job) {
   validatePrintJob(job);
-  return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><title>Folio print</title><style>
+  return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><title>Odisigner PDF print</title><style>
     @page { size: ${job.paper} ${job.landscape ? "landscape" : "portrait"}; margin: 0; }
     * { box-sizing: border-box; } html, body { margin: 0; padding: 0; }
     .sheet { width: 100vw; height: 100vh; break-after: page; overflow: hidden; }
@@ -45,18 +45,18 @@ function registerPrinting(handle, getOwner) {
       const owner = getOwner();
       if (job.printer && !(await owner.webContents.getPrintersAsync()).some(p => p.name === job.printer)) throw new Error("The selected printer is no longer available.");
       printWindow = new BrowserWindow({ show: false, parent: owner, width: 800, height: 1000,
-        webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, partition: `folio-print-${randomUUID()}` } });
+        webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, partition: `odisigner-pdf-print-${randomUUID()}` } });
       printWindow.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
       printWindow.webContents.on("will-navigate", event => event.preventDefault());
       printWindow.webContents.session.setPermissionRequestHandler((_webContents, _permission, callback) => callback(false));
       // Large high-DPI jobs exceed Chromium's URL length limit. Serve the in-memory
       // document through this window's private session, without encoding it into the URL.
       const printSession = printWindow.webContents.session;
-      printSession.protocol.handle("folio-print", request => request.url === "folio-print://job/index.html"
+      printSession.protocol.handle("odisigner-pdf-print", request => request.url === "odisigner-pdf-print://job/index.html"
         ? new Response(printHtml(job), { headers: { "Content-Type": "text/html; charset=utf-8" } })
         : new Response("Not found", { status: 404 }));
-      try { await printWindow.loadURL("folio-print://job/index.html"); }
-      finally { printSession.protocol.unhandle("folio-print"); }
+      try { await printWindow.loadURL("odisigner-pdf-print://job/index.html"); }
+      finally { printSession.protocol.unhandle("odisigner-pdf-print"); }
       await printWindow.webContents.executeJavaScript("Promise.all([...document.images].map(image => image.decode()))");
       return await new Promise(resolve => {
         printWindow.webContents.print({ silent: false, printBackground: true, deviceName: job.printer,

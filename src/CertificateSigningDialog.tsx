@@ -6,21 +6,21 @@ import { loadPdf, type PDFDocumentProxy } from "./pdf";
 const messages: Record<string, string> = {
   no_store: "Couldn’t find the local certificate store. Import your A1 certificate and reopen this dialog.",
   certificate_unavailable: "This certificate is no longer available. Reopen this dialog to choose another.",
-  unavailable: "The certificate signer could not start. Check your Folio installation.",
+  unavailable: "The certificate signer could not start. Check your Odisigner PDF installation.",
   busy: "Another document is being signed. Try again when it finishes.",
-  pdf_invalid: "Folio couldn’t read this PDF. It may be damaged or password-protected.",
+  pdf_invalid: "Odisigner PDF couldn’t read this PDF. It may be damaged or password-protected.",
   pdf_encrypted: "This PDF is encrypted. Open an unencrypted copy to sign it.",
   pdf_already_signed: "This PDF already has a digital signature or certification. This version supports the first signature only.",
-  pdf_restricted_field: "This PDF has signature field requirements that Folio cannot fulfill.",
+  pdf_restricted_field: "This PDF has signature field requirements that Odisigner PDF cannot fulfill.",
   pdf_a1: "This PDF/A-1 file cannot use the required ICP-Brasil PDF extensions. Open a PDF 1.7 copy to sign it.",
-  pdf_xfa: "Folio cannot sign this XFA form.",
+  pdf_xfa: "Odisigner PDF cannot sign this XFA form.",
   stamp_glyph: "The stamp font can’t display this certificate holder’s name. Turn off the visible stamp to sign this copy.",
   invalid_placement: "The stamp does not fit on this page. Choose its position again.",
-  pdf_unsupported: "Folio cannot preserve this PDF’s structure when signing.",
+  pdf_unsupported: "Odisigner PDF cannot preserve this PDF’s structure when signing.",
   cms_size: "This certificate chain is too large to embed in the PDF.",
   invalid_request: "Choose a PDF of up to 300 MB.",
 };
-const fallbackError = "Folio couldn’t sign this copy. Check your certificate and try again.";
+const fallbackError = "Odisigner PDF couldn’t sign this copy. Check your certificate and try again.";
 
 interface Revision { bytes: Uint8Array; annotated: boolean }
 

@@ -1,4 +1,4 @@
-module github.com/PedroHenriquePdR/folio/native/certsign
+module github.com/PedroHenriquePdR/odisigner-pdf/native/certsign
 
 go 1.26.11
 

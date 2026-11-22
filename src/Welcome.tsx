@@ -44,10 +44,12 @@ function UpdateLine({ status }: { status: UpdateStatus }) {
         <>
           {" · "}
           <button className="link version-action" onClick={() => void desktop.openDownload()}>
-            Download Folio {status.version}
+            Download Odisigner PDF {status.version}
           </button>
         </>
       );
+    case "unpublished":
+      return <> · {updateSummary(status)} · {check}</>;
     case "idle":
       return <> · {check}</>;
     default:
@@ -92,8 +94,8 @@ export function Welcome({ active, onPick, onOpenUrl, onOpenRecent, onSample, loa
     <div className="welcome">
       <div className="welcome-inner">
         <div className="hero">
-          <h1>Read beautifully.</h1>
-          <p>A calm, fast PDF reader. Your files never leave this device.</p>
+          <h1>Odisigner PDF</h1>
+          <p>Read and annotate PDFs on this device.</p>
         </div>
 
         <button className="dropzone" onClick={onPick} disabled={loading}>
@@ -166,7 +168,7 @@ export function Welcome({ active, onPick, onOpenUrl, onOpenRecent, onSample, loa
 
         {version && (
           <p className="version">
-            Folio {version}
+            Odisigner PDF {version}
             {update && <UpdateLine status={update} />}
           </p>
         )}

@@ -5,14 +5,14 @@ export const PROVIDERS = { chatgpt: "ChatGPT", claude: "Claude", openrouter: "Op
 export type AiProvider = keyof typeof PROVIDERS;
 
 export function savedProvider(): AiProvider {
-  const saved = readSetting("folio:ai-provider");
+  const saved = readSetting("odisigner-pdf:ai-provider");
   return saved && Object.hasOwn(PROVIDERS, saved) ? saved as AiProvider : "chatgpt";
 }
 
 // Storage events reach the other document tabs. The local event updates the panel beside Settings.
 export const AI_PREFERENCES = "folio:ai-preferences";
 export function subscribeAiPreferences(listener: () => void) {
-  const sync = (event: StorageEvent) => { if (!event.key || event.key.startsWith("folio:ai-")) listener(); };
+  const sync = (event: StorageEvent) => { if (!event.key || event.key.startsWith("odisigner-pdf:ai-")) listener(); };
   window.addEventListener("storage", sync);
   window.addEventListener(AI_PREFERENCES, listener);
   return () => {

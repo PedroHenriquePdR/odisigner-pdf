@@ -10,20 +10,20 @@ const { PDFDocument, PDFName, PDFDict, PDFArray, PDFHexString, PDFRawStream, deg
 const { createCertificateService, runCertificateHelper } = require("../electron/certificate-signing.cjs");
 
 const linux = process.platform === "linux";
-const hostedRequested = process.env.FOLIO_TEST_SIGNING_IDENTITY === "1";
+const hostedRequested = process.env.ODISIGNER_TEST_SIGNING_IDENTITY === "1";
 if (!linux && hostedRequested) assert.equal(process.env.RUNNER_ENVIRONMENT, "github-hosted", "generated identities require a disposable runner");
 
 test("an imported software A1 signs PDF byte ranges that OpenSSL verifies independently", { skip: !linux && !hostedRequested }, async () => {
-  const profile = fs.mkdtempSync(path.join(os.tmpdir(), "folio-test-signature-"));
+  const profile = fs.mkdtempSync(path.join(os.tmpdir(), "odisigner-test-signature-"));
   const xdg = path.join(profile, "share"), db = path.join(xdg, "pki", "nssdb");
   if (linux) fs.mkdirSync(db, { mode: 0o700, recursive: true });
   const file = name => path.join(profile, name);
-  const secret = "folio-local-test";
+  const secret = "odisigner-local-test";
   fs.writeFileSync(file("password"), secret + "\n", { mode: 0o600 });
   const env = linux ? { ...process.env, HOME: profile, XDG_DATA_HOME: xdg } : process.env;
-  const binary = path.resolve(__dirname, "..", "native-bin", process.platform === "win32" ? "folio-certsign.exe" : "folio-certsign");
+  const binary = path.resolve(__dirname, "..", "native-bin", process.platform === "win32" ? "odisigner-certsign.exe" : "odisigner-certsign");
   const run = (tool, args) => execFileSync(tool, args, { cwd: profile, env, stdio: "pipe" });
-  run("openssl", ["req", "-new", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "2", "-subj", "/CN=Folio A1 Test",
+  run("openssl", ["req", "-new", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "2", "-subj", "/CN=Odisigner PDF A1 Test",
     "-addext", "basicConstraints=critical,CA:FALSE", "-addext", "keyUsage=critical,digitalSignature,nonRepudiation",
     "-addext", "subjectAltName=otherName:2.16.76.1.3.1;OCTETSTRING:010119901234567890900000000000000000000000000000000",
     "-addext", "certificatePolicies=2.16.76.1.2.1.99", "-keyout", "test.key", "-out", "test.pem"]);
@@ -37,7 +37,7 @@ test("an imported software A1 signs PDF byte ranges that OpenSSL verifies indepe
   } else if (process.platform === "win32") {
     run("certutil.exe", ["-user", "-f", "-p", secret, "-importPFX", "My", file("test.p12"), "NoRoot"]);
   } else {
-    const chain = file("folio-test.keychain-db");
+    const chain = file("odisigner-test.keychain-db");
     const existing = [...run("security", ["list-keychains", "-d", "user"]).toString().matchAll(/"([^"]+)"/g)].map(match => match[1]);
     run("security", ["create-keychain", "-p", secret, chain]);
     run("security", ["unlock-keychain", "-p", secret, chain]);
@@ -47,7 +47,7 @@ test("an imported software A1 signs PDF byte ranges that OpenSSL verifies indepe
 
   const service = createCertificateService({
     run: (header, payload, signal) => runCertificateHelper(binary, header, payload, signal, env),
-    confirm: async (name, cert) => name === "test.pdf" && cert.holder === "Folio A1 Test",
+    confirm: async (name, cert) => name === "test.pdf" && cert.holder === "Odisigner PDF A1 Test",
   });
   if (linux) assert.deepEqual(await service.list("incorrect"), { error: "password_required" });
   const result = await service.list(secret);
@@ -56,11 +56,11 @@ test("an imported software A1 signs PDF byte ranges that OpenSSL verifies indepe
   const certificate = new X509Certificate(fs.readFileSync(file("test.pem")));
   const id = certificate.fingerprint256.replaceAll(":", "").toLowerCase();
   const identity = result.certificates.find(cert => cert.id === id);
-  assert.equal(identity?.stampName, "Folio A1 Test");
+  assert.equal(identity?.stampName, "Odisigner PDF A1 Test");
   assert.deepEqual(identity.taxId, { type: "CPF", value: "123.456.789-09" });
 
   const source = await PDFDocument.create();
-  source.addPage([100, 150]).drawText("Folio test");
+  source.addPage([100, 150]).drawText("Odisigner PDF test");
   const page = source.addPage([420, 520]);
   page.setCropBox(20, 40, 380, 440);
   page.setRotation(degrees(90));
