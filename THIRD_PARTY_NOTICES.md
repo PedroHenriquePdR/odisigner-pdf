@@ -1,40 +1,37 @@
-# Third-party notices
+# Créditos e licenças de terceiros
 
-Folio is licensed under the [MIT License](LICENSE). It includes the following third-party software, each under its
-own license. Full license texts ship with the components: pdf.js asset licenses are in `pdfjs/` alongside the files
-they cover, and Electron's and Chromium's licenses are in the app's installation folder (`LICENSE.electron.txt`,
-`LICENSES.chromium.html`). Bundled JavaScript and font licenses are in `licenses/THIRD_PARTY_LICENSES.md`.
+O Odisigner PDF deriva do Folio, cujo aviso de copyright está preservado na licença MIT. Os componentes abaixo são distribuídos sob suas respectivas licenças. Os textos que acompanham os arquivos do pdf.js estão em `pdfjs/`. As licenças do Electron e do Chromium ficam em `LICENSE.electron.txt` e `LICENSES.chromium.html` na instalação. As licenças de JavaScript e das fontes incluídas ficam em `licenses/THIRD_PARTY_LICENSES.md`. [Licença do projeto](LICENSE)
 
-| Component | License | Source |
+| Componente | Licença | Origem |
 | --- | --- | --- |
 | [pdf.js](https://github.com/mozilla/pdf.js) (`pdfjs-dist`) | Apache-2.0 | Mozilla Foundation |
-| [DejaVu Sans](https://dejavu-fonts.github.io/), [fontkit](https://github.com/Hopding/fontkit) and [bidi-js](https://github.com/lojjic/bidi-js) (Arabic editing) | Bitstream Vera and Arev font licenses, MIT libraries | DejaVu, fontkit and bidi-js contributors |
-| [EmbedPDF PDFium](https://github.com/embedpdf/embed-pdf-viewer/tree/main/packages/pdfium) and [pdf-lib](https://github.com/Hopding/pdf-lib) (content editing) | MIT wrappers, PDFium and bundled dependency notices in `pdfjs/editor-licenses/` | EmbedPDF, PDFium and pdf-lib contributors |
-| [Tesseract.js](https://github.com/naptha/tesseract.js), its WebAssembly core and [recognition models](https://github.com/naptha/tessdata) | Apache-2.0, worker dependency notices in `ocr/worker.min.js.LICENSE.txt` | Tesseract.js and Tesseract OCR contributors |
-| pdf.js JBIG2 decoder (from PDFium) | BSD-3-Clause | The PDFium Authors |
-| pdf.js OpenJPEG decoder | BSD-2-Clause | OpenJPEG contributors |
-| pdf.js qcms color management | MIT | Mozilla Corporation, Marti Maria |
-| pdf.js standard fonts: Foxit | BSD-3-Clause | The PDFium Authors |
-| pdf.js standard fonts: Liberation | Liberation font license (GPLv2 with font exception) | Red Hat, Inc. |
-| pdf.js CMaps | BSD-3-Clause | Adobe Systems Incorporated |
-| pdf.js ICC profile | CC0-1.0 | |
-| [Tesseract OCR](https://github.com/tesseract-ocr/tesseract) via [tesseract.js](https://github.com/naptha/tesseract.js) and `tesseract.js-core` | Apache-2.0 | Tesseract OCR authors, tesseract.js contributors |
-| Tesseract English language data (`@tesseract.js-data/eng`) | MIT (wrapper); model from `tessdata_best`, Apache-2.0 | tesseract.js contributors, Tesseract OCR authors |
-| [pdf-lib](https://github.com/Hopding/pdf-lib) and its dependencies (`pako`, `@pdf-lib/standard-fonts`, `@pdf-lib/upng`, `tslib`) | MIT, Zlib, 0BSD | pdf-lib contributors, Nodeca (pako), and others |
-| [React](https://react.dev) and React DOM | MIT | Meta Platforms, Inc. and affiliates |
-| [react-markdown](https://github.com/remarkjs/react-markdown), [remark-math / rehype-katex](https://github.com/remarkjs/remark-math) and their unified parsing dependencies | MIT and ISC | unified contributors |
-| [KaTeX](https://github.com/KaTeX/KaTeX), including its bundled fonts | MIT | Khan Academy and other contributors |
-| [Electron](https://www.electronjs.org) | MIT | GitHub Inc., OpenJS Foundation and contributors |
-| Chromium (bundled with Electron) | BSD-3-Clause and others | The Chromium Authors |
-| [electron-updater](https://github.com/electron-userland/electron-builder) and its dependencies | MIT, ISC, BlueOak-1.0.0, Python-2.0 | electron-builder contributors and others |
-| [mammoth](https://github.com/mwilliamson/mammoth.js) (Word document conversion) and its dependencies | BSD-2-Clause, MIT, ISC, Zlib, Python-2.0; JSZip under MIT (of MIT OR GPL-3.0-or-later) | Michael Williamson and others |
+| [DejaVu Sans](https://dejavu-fonts.github.io/), [fontkit](https://github.com/Hopding/fontkit) e [bidi-js](https://github.com/lojjic/bidi-js) (edição em árabe) | Licenças de fontes Bitstream Vera e Arev, bibliotecas MIT | Colaboradores de DejaVu, fontkit e bidi-js |
+| [EmbedPDF PDFium](https://github.com/embedpdf/embed-pdf-viewer/tree/main/packages/pdfium) e [pdf-lib](https://github.com/Hopding/pdf-lib) (edição de conteúdo) | Interfaces MIT, licenças do PDFium e dependências em `pdfjs/editor-licenses/` | Colaboradores de EmbedPDF, PDFium e pdf-lib |
+| [Tesseract.js](https://github.com/naptha/tesseract.js), seu núcleo WebAssembly e os [modelos de reconhecimento](https://github.com/naptha/tessdata) | Apache-2.0, avisos das dependências do worker em `ocr/worker.min.js.LICENSE.txt` | Colaboradores do Tesseract.js e do Tesseract OCR |
+| Decodificador JBIG2 do pdf.js, derivado do PDFium | BSD-3-Clause | The PDFium Authors |
+| Decodificador OpenJPEG do pdf.js | BSD-2-Clause | Colaboradores do OpenJPEG |
+| Gerenciamento de cores qcms no pdf.js | MIT | Mozilla Corporation, Marti Maria |
+| Fontes padrão Foxit no pdf.js | BSD-3-Clause | The PDFium Authors |
+| Fontes padrão Liberation no pdf.js | Licença Liberation, GPLv2 com exceção para fontes | Red Hat, Inc. |
+| CMaps do pdf.js | BSD-3-Clause | Adobe Systems Incorporated |
+| Perfil ICC do pdf.js | CC0-1.0 | |
+| [Tesseract OCR](https://github.com/tesseract-ocr/tesseract), por meio de [tesseract.js](https://github.com/naptha/tesseract.js) e `tesseract.js-core` | Apache-2.0 | Autores do Tesseract OCR e colaboradores do tesseract.js |
+| Dados de inglês do Tesseract (`@tesseract.js-data/eng`) | MIT para a integração, Apache-2.0 para o modelo `tessdata_best` | Colaboradores do tesseract.js e autores do Tesseract OCR |
+| [pdf-lib](https://github.com/Hopding/pdf-lib) e dependências (`pako`, `@pdf-lib/standard-fonts`, `@pdf-lib/upng`, `tslib`) | MIT, Zlib, 0BSD | Colaboradores do pdf-lib, Nodeca (pako) e outros |
+| [React](https://react.dev) e React DOM | MIT | Meta Platforms, Inc. e afiliadas |
+| [react-markdown](https://github.com/remarkjs/react-markdown), [remark-math / rehype-katex](https://github.com/remarkjs/remark-math) e suas dependências de análise sintática do ecossistema unified | MIT e ISC | Colaboradores do unified |
+| [KaTeX](https://github.com/KaTeX/KaTeX), incluindo as fontes | MIT | Khan Academy e outros colaboradores |
+| [Electron](https://www.electronjs.org) | MIT | GitHub Inc., OpenJS Foundation e colaboradores |
+| Chromium, incluído com o Electron | BSD-3-Clause e outras | The Chromium Authors |
+| [electron-updater](https://github.com/electron-userland/electron-builder) e suas dependências | MIT, ISC, BlueOak-1.0.0, Python-2.0 | Colaboradores do electron-builder e outros |
+| [mammoth](https://github.com/mwilliamson/mammoth.js) e suas dependências para conversão de Word | BSD-2-Clause, MIT, ISC, Zlib e Python-2.0. Para JSZip, MIT dentre MIT OR GPL-3.0-or-later | Michael Williamson e outros |
 | [LibPDF](https://github.com/LibPDF-js/core), [xmldom](https://github.com/xmldom/xmldom) e suas dependências (preparação de PDFs para assinatura) | MIT, BSD-3-Clause, BlueOak-1.0.0, Zlib e 0BSD | Lucas Smith e colaboradores de cada biblioteca |
 | [Go](https://go.dev), [go-certstore](https://github.com/sukujgrg/go-certstore), [smimesign](https://github.com/github/smimesign) e [pkcs11](https://github.com/miekg/pkcs11) (assinatura com certificados locais) | BSD-3-Clause e MIT | The Go Authors, os autores de go-certstore e smimesign, Miek Gieben e OASIS Open |
 
 As licenças das bibliotecas JavaScript usadas para preparar a assinatura acompanham o aplicativo em
 `licenses/certificate-pdf/`. As licenças e os avisos do executável de assinatura estão em `licenses/certsign-licenses.txt`.
 
-The sample document (`public/sample.pdf`) was written for Folio and is covered by Folio's MIT License.
+O documento de demonstração em `public/sample.pdf` foi escrito para o Folio e adaptado para o Odisigner PDF sob a mesma licença MIT.
 
 ## remark-math and rehype-katex
 

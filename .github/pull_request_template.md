@@ -1,24 +1,18 @@
-<!--
-Read CONTRIBUTING.md first. Fix one problem per pull request, and search open pull requests
-so you don't duplicate one. Title: what changes for the user, in plain words.
--->
+<!-- Consulte CONTRIBUTING.md e pesquise pull requests existentes. Use no título a mudança para o usuário. -->
 
-## Problem
+## Problema
 
-<!-- What's wrong or missing, in a sentence or two. Include steps to reproduce for a bug. -->
+<!-- Descreva o que motivou a alteração. Para um defeito, inclua os passos para reproduzir. -->
 
-## Change
+## Mudança
 
-<!-- How this fixes it. -->
+<!-- Explique como a alteração resolve o problema. -->
 
-## Issue or approval
+## Issue ou aprovação
 
-<!-- Link the issue. New features and behavior changes need a maintainer's approval: link that comment.
-For a small fix of an obvious bug, say why it doesn't need an issue. -->
+<!-- Vincule a issue e o comentário que aprova a funcionalidade ou a mudança de comportamento. -->
 
-## How I checked it
+## Verificação
 
-<!-- What you ran or tried, and what you saw. Which OS (Windows, macOS, Linux)? What couldn't you check?
-Visible changes need before/after screenshots, attached here (not committed). -->
-
-<!-- If an AI agent wrote the code, name it here. -->
+<!-- Informe o que testou, os resultados e os sistemas usados. Anexe capturas de antes e depois para mudanças visíveis. -->
+<!-- Se um agente de IA escreveu código, indique no fim o modelo e a ferramenta. -->

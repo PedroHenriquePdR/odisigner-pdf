@@ -1,2 +1,1 @@
-See [AGENTS.md](AGENTS.md): it covers releasing (only with `npm run release`, so Windows, macOS, and Linux ship
-together), keeping all three platforms working, and how each platform gets updates.
+As instruções para trabalhar no Odisigner PDF, testar nas três plataformas e publicar versões estão no guia de manutenção. [Guia de manutenção](AGENTS.md)

@@ -1,5 +1,5 @@
 name: Bug report
-description: Something in Folio is broken, crashes, or behaves wrongly.
+description: Something in Odisigner PDF is broken, crashes, or behaves wrongly.
 labels: [bug]
 body:
   - type: markdown
@@ -8,8 +8,8 @@ body:
   - type: input
     id: version
     attributes:
-      label: Folio version
-      description: Shown in About Folio.
+      label: Odisigner PDF version
+      description: Shown in About Odisigner PDF.
       placeholder: "1.10.2"
     validations:
       required: true
@@ -23,6 +23,7 @@ body:
         - macOS
         - Linux (AppImage)
         - Linux (.deb)
+        - Linux (from source)
         - Browser version
     validations:
       required: true
