@@ -2,6 +2,21 @@
 
 O Odisigner PDF é um leitor de PDFs para Windows, macOS e Linux que assina documentos com o certificado digital A1 ICP-Brasil já instalado no computador. Você escolhe o certificado, clica no ponto da página onde quer o selo e salva uma cópia assinada. Também pode assinar sem mostrar o selo.
 
+## Downloads
+
+Os instaladores de Windows, macOS e Linux são publicados juntos. Até o primeiro lançamento, você já pode baixar o código-fonte e executar o aplicativo no seu computador. [Consultar lançamentos](https://github.com/PedroHenriquePdR/odisigner-pdf/releases) · [Baixar o código-fonte (.zip)](https://github.com/PedroHenriquePdR/odisigner-pdf/archive/refs/heads/main.zip) · [Como executar](#executar-no-computador)
+
+<details>
+<summary>Ver links dos instaladores (ativos a partir do primeiro lançamento)</summary>
+
+| Sistema | Download da versão mais recente |
+| --- | --- |
+| Windows de 64 bits (x64) | [Odisigner-PDF-Setup.exe](https://github.com/PedroHenriquePdR/odisigner-pdf/releases/latest/download/Odisigner-PDF-Setup.exe) |
+| macOS (Intel e Apple Silicon) | [Odisigner-PDF-mac.dmg](https://github.com/PedroHenriquePdR/odisigner-pdf/releases/latest/download/Odisigner-PDF-mac.dmg) |
+| Linux (Debian ou Ubuntu, amd64) | [Odisigner-PDF-linux-amd64.deb](https://github.com/PedroHenriquePdR/odisigner-pdf/releases/latest/download/Odisigner-PDF-linux-amd64.deb) |
+
+</details>
+
 ## Como nasceu
 
 O projeto começou com uma necessidade de quem já assinava documentos no Foxit. Depois de importar um certificado A1 de um arquivo `.pfx` ou `.p12`, seria bom poder usá-lo também em um leitor de PDF de código aberto. O ponto de partida foi o **Folio**, criado por **mberman84** e desenvolvido com a comunidade. A ideia foi apresentada ao projeto e ganhou uma implementação no fork de Pedro Henrique, primeiro com a assinatura pelo repositório de certificados do computador e, depois, com um selo que o usuário posiciona na página. [Folio original](https://github.com/Forward-Future/folio) · [Proposta de assinatura A1](https://github.com/Forward-Future/folio/issues/103)
@@ -10,7 +25,9 @@ O projeto começou com uma necessidade de quem já assinava documentos no Foxit.
 
 ## Executar no computador
 
-A distribuição inicial é pelo código-fonte. Instale Git, Node.js 22, Go 1.26.11 e um compilador C. No Windows, use MinGW-w64, no macOS, as ferramentas de linha de comando do Xcode, e no Linux, um compilador como GCC e a biblioteca NSS softokn.
+Para executar pelo código-fonte, instale Node.js 22, Go 1.26.11 e um compilador C. No Windows, use MinGW-w64, no macOS, as ferramentas de linha de comando do Xcode, e no Linux, um compilador como GCC e a biblioteca NSS softokn.
+
+Se você baixou o ZIP, extraia os arquivos, abra o terminal na pasta que contém `package.json` e comece pelo comando `npm ci`. Se preferir clonar o repositório com o Git, execute a sequência completa.
 
 ```sh
 git clone https://github.com/PedroHenriquePdR/odisigner-pdf.git
