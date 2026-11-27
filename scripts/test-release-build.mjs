@@ -147,6 +147,44 @@ test("published releases require the Windows, macOS and Linux installers and wor
   assert.ok(problems.some((s) => s.includes("latest.yml") && s.includes("404")));
 });
 
+test("publication checks the expected latest tag and all three public download links", async (t) => {
+  const names = ["Odisigner-PDF-linux-amd64.deb", "Odisigner-PDF-Setup.exe", "Odisigner-PDF-mac.dmg"];
+  const prefix = `https://github.com/${SOURCE_REPO}/releases/latest/download/`;
+  const release = {
+    tag_name: tag, assets: Object.values(RELEASE_ARTIFACTS).flat().map(({ name }) => ({
+      name, size: 3, digest: "sha256:ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+      browser_download_url: "https://example.test/" + name,
+    })),
+  };
+  let latestTag = "v1.2.2";
+  const downloads = new Set();
+  let unavailable;
+  let stale;
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    if (url === releaseApi + "/tags/" + tag) return json(release);
+    if (url.startsWith("https://example.test/")) return new Response(url.endsWith(".yml") ? "version: 1.2.3\n" : "abc");
+    assert.equal(new Headers(options.headers).has("Authorization"), false);
+    if (url === releaseApi + "/latest") return json({ tag_name: latestTag });
+    assert.ok(url.startsWith(prefix));
+    downloads.add(url.slice(prefix.length));
+    if (unavailable && url.endsWith(unavailable)) return new Response(null, { status: 404 });
+    return new Response(stale && url.endsWith(stale) ? "abd" : "abc", { headers: { "Content-Length": "3" } });
+  });
+  const check = () => checkRelease(tag, { publicDownloads: true });
+  assert.ok((await check()).problems.some(problem => problem.includes(latestTag)));
+  latestTag = tag;
+  unavailable = names[0];
+  assert.ok((await check()).problems.some(problem => problem.includes(unavailable)));
+  unavailable = undefined;
+  stale = names[1]; // Same size as the tagged download, different bytes.
+  assert.ok((await check()).problems.some(problem => problem.includes(stale)));
+  stale = undefined;
+  release.assets.find(asset => asset.name === names[2]).digest = null;
+  downloads.clear();
+  assert.deepEqual(await check(), { tag, problems: [] });
+  assert.deepEqual([...downloads].sort(), names.sort());
+});
+
 test("package identities, OS associations and release assets agree with the publisher", () => {
   const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
   const { build } = pkg;

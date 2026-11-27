@@ -12,7 +12,11 @@ import path from "node:path";
 
 const require = createRequire(import.meta.url);
 
-export function electronPath(env) {
+export function electronPath(env, installDir) {
+  if (installDir !== undefined) {
+    const name = { linux: "odisigner-pdf", win32: "Odisigner PDF.exe", darwin: "Contents/MacOS/Odisigner PDF" }[process.platform];
+    return path.join(installDir, name);
+  }
   const executable = require("electron");
   if (process.platform !== "darwin" || env.ODISIGNER_TEST_HIDDEN !== "1") return executable;
 

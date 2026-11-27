@@ -118,7 +118,7 @@ try {
 }
 
 // Double-check what actually got published: every file present, every update feed at this version.
-const { problems } = await checkRelease(tag);
+const { problems } = await checkRelease(tag, { publicDownloads: true });
 if (problems.length) {
   console.error(`\nPublished, but the release is incomplete:\n- ${problems.join("\n- ")}`);
   process.exit(1);
