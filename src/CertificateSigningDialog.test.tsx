@@ -58,12 +58,17 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
+const unsigned = { hasSignedRevision: false, signatureCount: 0, fields: [], allowNewVisible: true, allowNewInvisible: true };
+const officerField = { allowVisibleStamp: true, printsStamp: true, id: "25:0", name: "Approvals.Officer", pageNumber: 2, rect: [100, 180, 180, 405] as CertificatePlacement["rect"] };
+const signedForm = { hasSignedRevision: true, signatureCount: 2, fields: [officerField], allowNewVisible: false, allowNewInvisible: false };
 function dialog(page = 1, snapshot: ComponentProps<typeof CertificateSigningDialog>["snapshot"] = vi.fn(async () => ({ bytes, annotated: false })),
-  sign = vi.fn<CertificateStore["sign"]>(async () => ({ bytes }))) {
-  const store = { list: async () => ({ certificates: [cert, other] }), cancel: vi.fn(async () => true), sign };
+  sign = vi.fn<CertificateStore["sign"]>(async () => ({ bytes })),
+  inspect = vi.fn<CertificateStore["inspect"]>(async () => unsigned), pendingEdits = false) {
+  const store = { inspect, list: async () => ({ certificates: [cert, other] }), cancel: vi.fn(async () => true), sign };
   const onSigned = vi.fn();
   const render = (blocked?: string) => act(async () => root.render(<CertificateSigningDialog name="sample.pdf"
-    pdf={pdf} currentPage={page} blocked={blocked} store={store} snapshot={snapshot} onSigned={onSigned}
+    pdf={pdf} currentPage={page} blocked={blocked} originalBytes={async () => original}
+    pendingEdits={async () => pendingEdits} store={store} snapshot={snapshot} onSigned={onSigned}
     onClose={() => root.render(null)} />));
   return { render, snapshot, sign, onSigned, store };
 }
@@ -260,4 +265,157 @@ test.each([
   await act(async () => { finish(); });
   expect(store.sign).toHaveBeenCalledTimes(stage === "signature" ? 1 : 0);
   expect(onSigned).not.toHaveBeenCalled();
+});
+
+const selectField = (id: string) => act(async () => {
+  const input = host.querySelector<HTMLSelectElement>('select[aria-label="Signature field"]')!;
+  input.value = id;
+  input.dispatchEvent(new Event("change", { bubbles: true }));
+});
+
+test("a co-signer explicitly chooses an available field and signs its original rectangle", async () => {
+  const { render, sign, snapshot, store } = dialog(1, undefined, undefined,
+    vi.fn(async () => signedForm));
+  await render();
+  expect(store.inspect).toHaveBeenCalledWith(original, expect.any(String));
+  expect(host.textContent).toMatch(/2 existing digital signatures/i);
+  await selectCertificate();
+  expect(submitButton().disabled).toBe(true);
+  await selectField(officerField.id);
+  expect(host.querySelector('input[aria-label="Stamp page"]')).toBeNull();
+  expect(host.querySelector('input[aria-label="Stamp width"]')).toBeNull();
+  expect(submitButton().disabled).toBe(false);
+  await submit();
+  expect(sign.mock.calls[0][0]).toMatchObject({ fieldId: officerField.id,
+    placement: { pageNumber: 2, rect: officerField.rect }, data: original });
+  expect(snapshot).not.toHaveBeenCalled();
+});
+
+test("a tiny reserved field can be signed without a stamp", async () => {
+  const field = { ...officerField, rect: [10, 20, 11, 21] as CertificatePlacement["rect"] };
+  const { render, sign } = dialog(1, undefined, undefined,
+    vi.fn(async () => ({ ...signedForm, fields: [field] })));
+  await render();
+  await selectCertificate();
+  await selectField(field.id);
+  expect(host.textContent).toMatch(/field.*stamp/i);
+  expect(submitButton().disabled).toBe(true);
+  await toggleStamp();
+  await submit();
+  expect(sign.mock.calls[0][0]).toMatchObject({ fieldId: field.id, data: original });
+  expect(sign.mock.calls[0][0]).not.toHaveProperty("placement");
+});
+
+test("edits to a signed document require consent to sign the original and are never serialized", async () => {
+  const { render, sign, snapshot } = dialog(1, undefined, undefined,
+    vi.fn(async () => ({ ...unsigned, hasSignedRevision: true, signatureCount: 1, allowNewVisible: false })), true);
+  await render();
+  await selectCertificate();
+  expect(submitButton().disabled).toBe(true);
+  await submit();
+  expect(sign).not.toHaveBeenCalled();
+  const consent = host.querySelector<HTMLInputElement>('input[name="signOriginal"]')!;
+  await act(async () => consent.click());
+  expect(submitButton().disabled).toBe(false);
+  await submit();
+  expect(sign.mock.calls[0][0].data).toBe(original);
+  expect(sign.mock.calls[0][0]).not.toHaveProperty("placement");
+  expect(snapshot).not.toHaveBeenCalled();
+});
+
+test("the visible co-signing preview with local edits opens the same original bytes passed to signing", async () => {
+  vi.mocked(loadPdf).mockImplementationOnce(async data => {
+    const pristine = await getDocument({ data: data.slice() }).promise;
+    vi.spyOn(await pristine.getPage(1), "render").mockImplementation(() => ({ promise: Promise.resolve(), cancel() {} }) as RenderTask);
+    return pristine;
+  });
+  const { render, sign, snapshot } = dialog(1, undefined, undefined,
+    vi.fn(async () => ({ ...unsigned, hasSignedRevision: true, signatureCount: 1 })), true);
+  await render();
+  await selectCertificate();
+  const pristine = await act(async () => await vi.mocked(loadPdf).mock.results[0].value);
+  expect(pristine).not.toBe(pdf);
+  expect((await pristine.getPage(1)).render).toHaveBeenCalledOnce();
+  await act(async () => stampPage(1)!.click());
+  expect(submitButton().disabled).toBe(true);
+  await act(async () => host.querySelector<HTMLInputElement>('input[name="signOriginal"]')!.click());
+  await submit();
+  expect(sign.mock.calls[0][0].data).toBe(vi.mocked(loadPdf).mock.calls[0][0]);
+  expect(sign.mock.calls[0][0].data).toBe(original);
+  expect(snapshot).not.toHaveBeenCalled();
+});
+
+test("closing during inspection cancels the request and discards the late list of fields", async () => {
+  let finish!: (value: CertificateInspection) => void;
+  const inspect = vi.fn<CertificateStore["inspect"]>(() => new Promise(resolve => { finish = resolve; }));
+  const { render, sign, store } = dialog(1, undefined, undefined, inspect);
+  await render();
+  expect(inspect).toHaveBeenCalledOnce();
+  const id = inspect.mock.calls[0][1];
+  await act(async () => host.querySelector<HTMLButtonElement>('button[aria-label="Close"]')!.click());
+  expect(store.cancel).toHaveBeenCalledWith(id);
+  await act(async () => finish(signedForm));
+  expect(host.querySelector("form")).toBeNull();
+  expect(sign).not.toHaveBeenCalled();
+});
+
+test.each([
+  [{ error: "pdf_signature_history" }, /signature history/i],
+  [{ ...signedForm, fields: [] }, /signing permissions/i],
+])("unavailable documents explain the reason and cannot be submitted", async (inspection, reason) => {
+  const { render, sign } = dialog(1, undefined, undefined, vi.fn(async () => inspection));
+  await render();
+  expect(host.querySelector('[role="alert"]')?.textContent).toMatch(reason);
+  expect(submitButton().disabled).toBe(true);
+  expect(host.querySelector("input[type=radio]")).toBeNull();
+  await submit();
+  expect(sign).not.toHaveBeenCalled();
+});
+
+test("a timestamp-only revision preserves its bytes and asks before omitting pending notes", async () => {
+  const { render, sign, snapshot } = dialog(1, undefined, undefined, vi.fn(async () => ({
+    ...unsigned, hasSignedRevision: true, allowNewVisible: false,
+  })), true);
+  await render();
+  expect(host.textContent).not.toMatch(/existing digital signature/i);
+  await selectCertificate();
+  expect(submitButton().disabled).toBe(true);
+  await act(async () => host.querySelector<HTMLInputElement>('input[name="signOriginal"]')!.click());
+  await submit();
+  expect(sign.mock.calls[0][0].data).toBe(original);
+  expect(snapshot).not.toHaveBeenCalled();
+});
+
+test("a reserved field with a protected appearance is offered without a stamp", async () => {
+  const field = { ...officerField, allowVisibleStamp: false };
+  const { render, sign } = dialog(1, undefined, undefined,
+    vi.fn(async () => ({ ...signedForm, fields: [field] })));
+  await render();
+  await selectCertificate();
+  await selectField(field.id);
+  expect(host.textContent).toMatch(/this field.*without.*stamp/i);
+  const toggle = host.querySelector<HTMLInputElement>('label.certificate-visible input[type=checkbox]')!;
+  expect(toggle.checked).toBe(false);
+  expect(toggle.disabled).toBe(true);
+  expect(host.querySelector('[aria-label="Stamp placement"]')).toBeNull();
+  expect(submitButton().disabled).toBe(false);
+  await submit();
+  expect(sign.mock.calls[0][0].fieldId).toBe(field.id);
+  expect(sign.mock.calls[0][0]).not.toHaveProperty("placement");
+});
+
+test("a field with a screen-only stamp explains its print behavior and keeps the stamp enabled", async () => {
+  const field = { ...officerField, printsStamp: false };
+  const { render, sign } = dialog(1, undefined, undefined,
+    vi.fn(async () => ({ ...signedForm, fields: [field] })));
+  await render();
+  await selectCertificate();
+  await selectField(field.id);
+  expect(host.querySelector(".certificate-sample")?.textContent).toMatch(/stamp.*screen only/i);
+  expect(submitButton().disabled).toBe(false);
+  await toggleStamp();
+  expect(host.textContent).not.toMatch(/screen only/i);
+  await toggleStamp();
+  await submit();
+  expect(sign.mock.calls[0][0]).toMatchObject({ fieldId: field.id, placement: { pageNumber: field.pageNumber, rect: field.rect } });
 });

@@ -47,6 +47,8 @@ interface Props {
   pageInput: string;
   certificate: SigningCertificate;
   placement?: CertificatePlacement;
+  field?: CertificateField;
+  onFieldFit(id?: string): void;
   disabled: boolean;
   onPage(value: string): void;
   onPlace(placement: CertificatePlacement): void;
@@ -54,7 +56,7 @@ interface Props {
 
 // The viewport uses physical points in the page's reading orientation. Only the final
 // rectangle crosses the bridge, in the PDF's unrotated coordinates including the CropBox offset.
-export function CertificateStampPlacement({ pdf, pageInput, certificate, placement, disabled, onPage, onPlace }: Props) {
+export function CertificateStampPlacement({ pdf, pageInput, certificate, placement, field, onFieldFit, disabled, onPage, onPlace }: Props) {
   const pageNumber = Number(pageInput);
   const validPage = Number.isInteger(pageNumber) && pageNumber >= 1 && pageNumber <= pdf.numPages;
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -92,9 +94,17 @@ export function CertificateStampPlacement({ pdf, pageInput, certificate, placeme
   ] : undefined;
   const centerX = corners ? (corners[0] + corners[2]) / 2 : (viewport?.width ?? 0) / 2;
   const centerY = corners ? (corners[1] + corners[3]) / 2 : (viewport?.height ?? 0) / 2;
+  const fieldWidth = corners ? Math.abs(corners[2] - corners[0]) : 0;
+  const fieldHeight = corners ? Math.abs(corners[3] - corners[1]) : 0;
+  const fieldFits = !!field && !!viewport && !!corners && fieldWidth + 1e-7 >= minWidth && fieldHeight + 1e-7 >= minHeight &&
+    Math.min(corners[0], corners[2]) >= -1e-7 && Math.min(corners[1], corners[3]) >= -1e-7 &&
+    Math.max(corners[0], corners[2]) <= viewport.width + 1e-7 && Math.max(corners[1], corners[3]) <= viewport.height + 1e-7;
+  useEffect(() => {
+    if (field) onFieldFit(fieldFits ? field.id : undefined);
+  }, [field, fieldFits, onFieldFit]);
 
   function place(x: number, y: number, w = width) {
-    if (!viewport || disabled || tooSmall) return;
+    if (!viewport || field || disabled || tooSmall) return;
     const h = heightFor(w);
     const left = Math.max(0, Math.min(viewport.width - w, x - w / 2));
     const top = Math.max(0, Math.min(viewport.height - h, y - h / 2));
@@ -105,15 +115,16 @@ export function CertificateStampPlacement({ pdf, pageInput, certificate, placeme
       Math.min(xmax, Math.max(x1, x2)), Math.min(ymax, Math.max(y1, y2))] });
   }
 
-  const stamp = useStampGraphic(lines, width, height);
+  const stamp = useStampGraphic(lines, fieldFits ? fieldWidth : width, fieldFits ? fieldHeight : height);
   return <>
-    <div className="certificate-sample">
+    {(!field || fieldFits) && <div className="certificate-sample">
       <h3>Stamp preview</h3>
       {stamp}
       <p>The time is set when you sign.</p>
-    </div>
+      {field && !field.printsStamp && <p>This field shows the stamp on screen only. Printed copies omit it.</p>}
+    </div>}
     <section className="signature-document certificate-page" aria-label="Stamp placement">
-      <label className="certificate-page-number">Page
+      {field ? <p>Page {pageNumber} of {pdf.numPages} · {field.name}</p> : <><label className="certificate-page-number">Page
         <input type="number" aria-label="Stamp page" min={1} max={pdf.numPages} required value={pageInput}
           disabled={disabled} onChange={event => {
             const next = event.target.value;
@@ -128,13 +139,13 @@ export function CertificateStampPlacement({ pdf, pageInput, certificate, placeme
             setWidth(value);
             if (corners) place(centerX, centerY, value);
           }} />
-      </label>
+      </label></>}
       <div className="signature-page-stage">
         {!viewport && <p role={failed ? "alert" : "status"}>{!validPage ? "Enter a page from 1 to " + pdf.numPages + "." :
           failed ? "Couldn’t preview this page." : "Loading page preview…"}</p>}
-        <button type="button" className="signature-page certificate-paper" aria-label={"Place stamp on page " + pageNumber}
-          aria-describedby="certificate-placement-hint" disabled={disabled || !viewport || tooSmall} hidden={!viewport}
-          data-placeable={!!viewport && !disabled && !tooSmall || undefined}
+        <button type="button" className="signature-page certificate-paper" aria-label={field ? "Signature field on page " + pageNumber : "Place stamp on page " + pageNumber}
+          aria-describedby="certificate-placement-hint" disabled={!!field || disabled || !viewport || tooSmall} hidden={!viewport}
+          data-placeable={!!viewport && !field && !disabled && !tooSmall || undefined}
           style={viewport ? { width: Math.min(400, 440 * viewport.width / viewport.height),
             aspectRatio: viewport.width / viewport.height } : undefined}
           onClick={event => {
@@ -150,7 +161,7 @@ export function CertificateStampPlacement({ pdf, pageInput, certificate, placeme
               centerY + (event.key === "ArrowUp" ? -5 : event.key === "ArrowDown" ? 5 : 0));
           }}>
           <canvas ref={canvas} key={pageNumber} className="signature-page-background" aria-hidden="true" />
-          {viewport && corners && <span className="signature-placement certificate-overlay" aria-hidden="true" style={{
+          {viewport && corners && (!field || fieldFits) && <span className="signature-placement certificate-overlay" aria-hidden="true" style={{
             left: Math.min(corners[0], corners[2]) / viewport.width * 100 + "%",
             top: Math.min(corners[1], corners[3]) / viewport.height * 100 + "%",
             width: Math.abs(corners[2] - corners[0]) / viewport.width * 100 + "%",
@@ -159,7 +170,10 @@ export function CertificateStampPlacement({ pdf, pageInput, certificate, placeme
         </button>
       </div>
       <p id="certificate-placement-hint" className="signature-hint" aria-live="polite">
-        {tooSmall ? "This page is too small for a stamp. Choose another page or turn off the visible stamp." :
+        {field ? (failed ? "Couldn’t preview this field. Turn off the visible stamp or choose another field." :
+          viewport && !fieldFits ? "The stamp does not fit in this field. Turn off the visible stamp or choose another field." :
+          "The document sets the position and size of this field.") :
+          tooSmall ? "This page is too small for a stamp. Choose another page or turn off the visible stamp." :
           failed ? "Choose another page or turn off the visible stamp." :
           corners ? "Click to reposition, or use the arrow keys to fine-tune." :
           "Click the page to place the stamp, or focus the page and press Enter."}

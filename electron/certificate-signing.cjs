@@ -5,9 +5,13 @@ const { safePdfName } = require("./filenames.cjs");
 
 const MAX_CMS_BYTES = 32 * 1024;
 const ID = /^[0-9a-f]{64}$/;
+const validRequestId = id => typeof id === "string" && /^[\w-]{1,80}$/.test(id);
+const validPdf = data => data instanceof Uint8Array && data.length <= MAX_DOCUMENT_BYTES && data.length >= 5
+  && Buffer.from(data.buffer, data.byteOffset, 5).equals(Buffer.from("%PDF-"));
 const fail = code => Object.assign(new Error(code), { code });
 const errors = new Set(["invalid_request", "unavailable", "no_store", "password_required", "certificate_unavailable",
-  "sign_failed", "pdf_invalid", "pdf_encrypted", "pdf_already_signed", "pdf_restricted_field", "pdf_a1", "pdf_xfa",
+  "sign_failed", "pdf_invalid", "pdf_encrypted", "pdf_signing_forbidden", "pdf_signature_history",
+  "pdf_field_unavailable", "pdf_restricted_field", "pdf_a1", "pdf_xfa",
   "pdf_unsupported", "pdf_signature_failed", "cms_size", "invalid_placement", "stamp_glyph"]);
 const errorCode = code => errors.has(code) ? code : "sign_failed";
 const validPassword = password => password === undefined || (typeof password === "string" && Buffer.byteLength(password) <= 1024 && !password.includes("\0"));
@@ -56,7 +60,7 @@ function runCertificateHelper(binary, header, data, signal, env = process.env) {
 }
 
 // Keep parsing and serializing the PDF off the UI thread. The PDF process never receives store credentials.
-function processCertificatePdf(bytes, sign, signal, appearance) {
+function processCertificatePdf(bytes, sign, signal, appearance, fieldId) {
   signal.throwIfAborted();
   const script = path.join(__dirname, "certificate-pdf-worker.cjs");
   const utility = process.versions.electron && process.type === "browser";
@@ -84,7 +88,9 @@ function processCertificatePdf(bytes, sign, signal, appearance) {
       if (done) return;
       try {
         if (message.error) throw fail(errorCode(message.error));
-        if (!signing && message.covered instanceof Uint8Array && message.covered.length <= MAX_DOCUMENT_BYTES + 1024 * 1024) {
+        if (!sign && message.inspection) {
+          finish(null, message.inspection);
+        } else if (sign && !signing && message.covered instanceof Uint8Array && message.covered.length <= MAX_DOCUMENT_BYTES + 1024 * 1024) {
           signing = true;
           const cms = await sign(message.covered);
           if (!done) send({ cms });
@@ -93,12 +99,16 @@ function processCertificatePdf(bytes, sign, signal, appearance) {
         } else throw fail("pdf_signature_failed");
       } catch (error) { finish(error); }
     });
-    try { send({ pdf: bytes, appearance }); } catch (error) { finish(error); }
+    try { send({ pdf: bytes, inspectOnly: !sign, appearance, fieldId }); } catch (error) { finish(error); }
   });
 }
 
-function createCertificateService({ run, confirm, processPdf = processCertificatePdf }) {
-  let active;
+function inspectCertificatePdf(bytes, signal) {
+  return processCertificatePdf(bytes, null, signal);
+}
+
+function createCertificateService({ run, confirm, processPdf = processCertificatePdf, inspectPdf = inspectCertificatePdf }) {
+  let active, inspecting;
   async function list(password, signal) {
     if (!validPassword(password)) return { error: "invalid_request" };
     try {
@@ -112,17 +122,36 @@ function createCertificateService({ run, confirm, processPdf = processCertificat
   }
   return {
     list,
+    async inspect(data, requestId) {
+      if (!validRequestId(requestId) || !validPdf(data)) return { error: "invalid_request" };
+      // Switching documents supersedes any outstanding preflight, even if its worker hasn't exited yet.
+      inspecting?.controller.abort();
+      const controller = new AbortController();
+      inspecting = { id: requestId, controller };
+      try {
+        const result = await inspectPdf(Buffer.from(data), controller.signal);
+        return controller.signal.aborted ? { cancelled: true } : result;
+      } catch (error) {
+        return controller.signal.aborted ? { cancelled: true } : { error: errorCode(error?.code) };
+      } finally {
+        if (inspecting?.controller === controller) inspecting = undefined;
+      }
+    },
     cancel(requestId) {
+      if (inspecting && requestId === inspecting.id) {
+        inspecting.controller.abort();
+        return true;
+      }
       if (!active || requestId !== active.id) return false;
       active.controller.abort();
       return true;
     },
     async sign(input) {
-      if (!input || typeof input.requestId !== "string" || !/^[\w-]{1,80}$/.test(input.requestId) ||
+      if (!input || !validRequestId(input.requestId) ||
           typeof input.id !== "string" || !ID.test(input.id) || !validPassword(input.password) ||
           typeof input.name !== "string" || !input.name.trim() || input.name.length > 1024 ||
-          !(input.data instanceof Uint8Array) || input.data.length > MAX_DOCUMENT_BYTES ||
-          !Buffer.from(input.data.buffer, input.data.byteOffset, Math.min(5, input.data.length)).equals(Buffer.from("%PDF-"))) {
+          !validPdf(input.data) || (input.fieldId !== undefined &&
+            (typeof input.fieldId !== "string" || !/^\d{1,10} \d{1,5} R$/.test(input.fieldId)))) {
         return { error: "invalid_request" };
       }
       if (input.placement !== undefined && !validPlacement(input.placement)) return { error: "invalid_placement" };
@@ -132,7 +161,7 @@ function createCertificateService({ run, confirm, processPdf = processCertificat
       active = { id: input.requestId, controller };
       try {
         const bytes = Buffer.from(input.data);
-        const { id, password } = input;
+        const { id, password, fieldId } = input;
         const placement = input.placement && { pageNumber: input.placement.pageNumber, rect: [...input.placement.rect] };
         const name = safePdfName(displayText(input.name), "document.pdf");
         const result = await list(password, signal);
@@ -140,7 +169,17 @@ function createCertificateService({ run, confirm, processPdf = processCertificat
         if (result.error) return result;
         const cert = result.certificates.find(c => c.id === id);
         if (!cert) return { error: "certificate_unavailable" };
-        const confirmed = await confirm(name, cert, signal, placement);
+        let field;
+        if (fieldId !== undefined) {
+          // Resolve the confirmation label and the destination from the same immutable PDF we sign.
+          const info = await inspectPdf(bytes, signal);
+          signal.throwIfAborted();
+          field = info.fields.find(candidate => candidate.id === fieldId);
+          if (!field) return { error: "pdf_field_unavailable" };
+          if (placement && (!field.allowVisibleStamp || placement.pageNumber !== field.pageNumber ||
+              !placement.rect.every((n, i) => n === field.rect[i]))) return { error: "invalid_placement" };
+        }
+        const confirmed = await confirm(name, cert, signal, placement, field);
         if (!confirmed || signal.aborted) return { cancelled: true };
         const now = new Date();
         const appearance = placement && { placement, holder: cert.stampName, taxId: cert.taxId,
@@ -155,7 +194,7 @@ function createCertificateService({ run, confirm, processPdf = processCertificat
           const cms = Buffer.from(value, "base64");
           if (cms.length > MAX_CMS_BYTES || cms.toString("base64") !== value) throw fail("sign_failed");
           return cms;
-        }, signal, appearance);
+        }, signal, appearance, fieldId);
         return signal.aborted ? { cancelled: true } : { bytes: signed };
       } catch (error) { return signal.aborted ? { cancelled: true } : { error: errorCode(error?.code) }; }
       finally { controller.abort(); active = undefined; }
@@ -168,32 +207,35 @@ function registerCertificateSigning(handle, getWindow, { app, dialog, runHelper 
   const binary = app.isPackaged ? path.join(process.resourcesPath, "certsign", filename) : path.join(__dirname, "..", "native-bin", filename);
   const service = createCertificateService({
     run: (header, data, signal) => runHelper(binary, header, data, signal),
-    confirm: async (name, cert, signal, placement) => {
+    confirm: async (name, cert, signal, placement, field) => {
       const parent = getWindow();
       if (!parent || parent.isDestroyed()) return false;
-      const mark = placement ? `Visible signature on page ${placement.pageNumber}` : "Sign without a visible mark";
+      const mark = placement ? `Visible signature on page ${placement.pageNumber}` : "Sign without adding a visible stamp";
+      const target = field ? `\nSignature field: ${displayText(field.name)} (page ${field.pageNumber})` : "";
       const identifier = placement && cert.taxId ? `\n${cert.taxId.type}: ${cert.taxId.value}` : "";
       const answer = await dialog.showMessageBox(parent, { type: "question", title: "Sign with a certificate",
-        message: `Sign a copy of “${name}”?`, detail: `Holder: ${cert.holder}\nIssuer: ${cert.issuer}\nSHA-256: ${cert.id}\n${mark}${identifier}`,
+        message: `Sign a copy of “${name}”?`, detail: `Holder: ${cert.holder}\nIssuer: ${cert.issuer}\nSHA-256: ${cert.id}${target}\n${mark}${identifier}`,
         buttons: ["Cancel", "Sign copy"], defaultId: 0, cancelId: 0, noLink: true, signal });
       return answer.response === 1;
     },
   });
   handle("folio:certificates-list", (_event, password) => service.list(password));
-  handle("folio:certificates-sign", async (event, input) => {
+  const withSender = operation => async (event, input) => {
     const sender = event.sender;
     const abort = () => service.cancel(input?.requestId);
     const navigation = details => { if (details.isMainFrame && !details.isSameDocument) abort(); };
     sender.once("destroyed", abort);
     sender.once("render-process-gone", abort);
     sender.on("did-start-navigation", navigation);
-    try { return await service.sign(input); }
+    try { return await operation(input); }
     finally {
       sender.removeListener("destroyed", abort);
       sender.removeListener("render-process-gone", abort);
       sender.removeListener("did-start-navigation", navigation);
     }
-  });
+  };
+  handle("folio:certificates-sign", withSender(input => service.sign(input)));
+  handle("folio:certificates-inspect", withSender(input => service.inspect(input?.data, input?.requestId)));
   handle("folio:certificates-cancel", (_event, requestId) => service.cancel(requestId));
 }
 

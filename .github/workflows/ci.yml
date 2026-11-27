@@ -40,7 +40,12 @@ jobs:
       - run: npm run test:certsign
       - run: node --test scripts/test-certificate-signing.cjs scripts/test-certificate-pdf.cjs
       - run: npm run build:certsign
-      - name: Sign a PDF with a generated identity in the system certificate store
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Install the independent PDF signature producer and validator
+        run: python -m pip install pyhanko==0.38.2
+      - name: Verify signatures from three distinct identities and permitted PDF revisions
         env:
           ODISIGNER_TEST_SIGNING_IDENTITY: "1"
         run: node --test scripts/test-certificate-nss.cjs

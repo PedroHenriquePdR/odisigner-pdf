@@ -945,7 +945,7 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
     return () => window.removeEventListener("pagehide", flush);
   }, []);
 
-  const currentBytes = async (doc = docRef.current, pages = organized) => {
+  const currentBytes = async (doc = docRef.current, pages = organized, original?: Uint8Array) => {
     if (!doc || exporting.current === doc.pdf) return null;
     exporting.current = doc.pdf;
     const signal = opening.current!.signal;
@@ -966,7 +966,7 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
       const kept = pages?.length ? keptIndexes(pages) : null;
       const annotated = [...storage].some(([, value]) => !kept || typeof value?.pageIndex !== "number" || kept.has(value.pageIndex));
       if (pages?.length) return { bytes: await copyPdfPages(doc.pdf, pages.map(p => p.page), signal, doc.password), annotated };
-      return { bytes: annotated ? await doc.pdf.saveDocument() : await doc.pdf.getData(), annotated };
+      return { bytes: annotated ? await doc.pdf.saveDocument() : original ?? await doc.pdf.getData(), annotated };
     } finally {
       for (const key of keys) storage.remove(key);
       if (exporting.current === doc.pdf) exporting.current = null;
@@ -1748,8 +1748,14 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
         <CertificateSigningDialog key={doc.pdf.loadingTask.docId} store={window.folioDesktop.certificates} name={doc.name}
           pdf={doc.pdf} currentPage={page}
           blocked={doc.password ? "This PDF is encrypted. Open an unencrypted copy to sign it."
-            : doc.sourceId || organized || editorDirty || imageDraft ? "Save your edits as a copy and reopen it before signing." : undefined}
-          snapshot={() => currentBytes(doc, [])}
+            : doc.sourceId && !doc.edits?.original ? "Reopen the original PDF to sign it, or save and reopen your edited copy." : undefined}
+          structuralEdits={!!(doc.sourceId || organized || editorDirty || imageDraft)}
+          originalBytes={async () => doc.edits?.original ? new Uint8Array(await doc.edits.original.arrayBuffer()) : doc.pdf.getData()}
+          pendingEdits={async () => {
+            await doc.markupReady;
+            return doc.pdf.annotationStorage.size > 0 || !!(await markupRef.current!.unrenderedMarks(doc.pdf)).length;
+          }}
+          snapshot={original => currentBytes(doc, [], original)}
           onSigned={bytes => {
             saveBlob(pdfBlob(bytes), doc.name.replace(/\.pdf$/i, "") + " (signed).pdf");
             flash("Signed copy ready");

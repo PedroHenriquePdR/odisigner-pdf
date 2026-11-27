@@ -90,4 +90,4 @@ async function prepareAppearance(pdf, pages, appearance, fail) {
   return { page, rect: geometry.rect, normal: normal.ref };
 }
 
-module.exports = { prepareAppearance };
+module.exports = { prepareAppearance, widgetGeometry };

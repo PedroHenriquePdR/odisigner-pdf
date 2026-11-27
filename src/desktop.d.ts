@@ -9,9 +9,18 @@ interface UpdateStatus {
 interface CertificateTaxId { type: "CPF" | "CNPJ"; value: string }
 interface SigningCertificate { id: string; holder: string; issuer: string; validUntil: string; stampName: string; taxId?: CertificateTaxId }
 interface CertificatePlacement { pageNumber: number; rect: [number, number, number, number] }
+interface CertificateField extends CertificatePlacement { id: string; name: string; allowVisibleStamp: boolean; printsStamp: boolean }
+interface CertificateInspection {
+  hasSignedRevision: boolean;
+  signatureCount: number;
+  fields: CertificateField[];
+  allowNewVisible: boolean;
+  allowNewInvisible: boolean;
+}
 interface CertificateStore {
+  inspect(data: Uint8Array, requestId: string): Promise<CertificateInspection | { error: string } | { cancelled: true }>;
   list(password?: string): Promise<{ certificates: SigningCertificate[] } | { error: string }>;
-  sign(request: { requestId: string; id: string; data: Uint8Array; name: string; password?: string; placement?: CertificatePlacement }):
+  sign(request: { requestId: string; id: string; data: Uint8Array; name: string; password?: string; placement?: CertificatePlacement; fieldId?: string }):
     Promise<{ bytes: Uint8Array } | { cancelled: true } | { error: string }>;
   cancel(requestId: string): Promise<boolean>;
 }

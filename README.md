@@ -42,10 +42,10 @@ O último comando compila o assinador nativo e abre o aplicativo. A interface es
 
 1. Importe o seu A1 no repositório do usuário. No Windows, use **Usuário Atual → Pessoal**. No Ubuntu, use o banco NSS compartilhado com o Chromium. No macOS, use o chaveiro do usuário.
 2. Abra um PDF no aplicativo e escolha **More → Sign with a certificate**. Selecione o titular e confira o emissor e a validade.
-3. Escolha a página, ajuste o tamanho e clique na prévia para posicionar o selo. Você pode desmarcar a opção de selo visível.
+3. Se o PDF já tiver assinaturas, o diálogo mostrará a quantidade encontrada. Escolha um campo de assinatura disponível ou crie outro quando as permissões do documento permitirem. Para posicionar um selo novo, escolha a página e clique na prévia. Também é possível assinar sem acrescentar um selo.
 4. Clique em **Sign copy** e confirme no diálogo do sistema. O aplicativo grava uma cópia com o sufixo `(signed).pdf`. O arquivo de origem é preservado.
 
-O selo pode mostrar o CPF ou CNPJ completo quando o certificado identifica o titular de forma inequívoca. A assinatura digital protege a cópia com ou sem selo. O comando **Sign** da barra de ferramentas continua disponível para inserir uma imagem da assinatura manuscrita. [Guia de assinatura, repositórios de certificados e limites](docs/assinatura-icp-brasil.md)
+A cópia pode seguir para o próximo titular assinar. Cada assinatura ocupa uma revisão do mesmo PDF. O selo pode mostrar o CPF ou CNPJ completo quando o certificado identifica o titular de forma inequívoca. O comando **Sign** da barra de ferramentas insere uma imagem da assinatura manuscrita. [Guia de assinatura, repositórios de certificados e limites](docs/assinatura-icp-brasil.md)
 
 Para conferir uma assinatura ICP-Brasil, o titular pode enviar a cópia assinada ao serviço **VALIDAR**, do ITI. A verificação automatizada do projeto usa OpenSSL e certificados fictícios. A aceitação de um documento assinado com um A1 real no VALIDAR ainda está pendente. [VALIDAR do ITI](https://validar.iti.gov.br/)
 
