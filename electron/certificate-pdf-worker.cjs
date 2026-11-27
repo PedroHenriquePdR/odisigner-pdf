@@ -1,11 +1,15 @@
-const { prepareCertificatePdf } = require("./certificate-pdf.cjs");
+const { prepareCertificatePdf, inspectCertificatePdf } = require("./certificate-pdf.cjs");
 const port = process.parentPort;
 const send = value => port ? port.postMessage(value) : process.send(value);
 let prepared;
 async function receive(message) {
   try {
     if (!prepared && message.pdf instanceof Uint8Array) {
-      prepared = await prepareCertificatePdf(message.pdf, message.appearance);
+      if (message.inspectOnly) {
+        send({ inspection: await inspectCertificatePdf(message.pdf) });
+        return;
+      }
+      prepared = await prepareCertificatePdf(message.pdf, message.appearance, message.fieldId);
       send({ covered: prepared.toSign });
     } else if (prepared && message.cms instanceof Uint8Array) {
       send({ bytes: prepared.finish(Buffer.from(message.cms)) });

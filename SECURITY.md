@@ -16,7 +16,7 @@ Nesta fase as correções chegam pela branch `main`. Para aplicar uma correção
 
 ## Assinatura A1 e dados locais
 
-A chave privada do A1 é utilizada através do repositório de certificados do usuário. Antes de assinar, o aplicativo mostra o titular e o documento na confirmação do sistema. Com o selo ativado, também mostra a página escolhida. Sem o selo, informa que a assinatura ficará invisível. A aparência opcional pode incluir o CPF ou CNPJ completo do titular. O titular decide se envia a cópia assinada ao VALIDAR. [Guia de assinatura](docs/assinatura-icp-brasil.md)
+A chave privada do A1 é utilizada através do repositório de certificados do usuário. Antes de assinar, o aplicativo mostra o titular e o documento na confirmação do sistema. A confirmação identifica o campo reservado, quando escolhido, e informa se a cópia receberá um novo selo. A aparência opcional pode incluir o CPF ou CNPJ completo do titular. O titular decide se envia a cópia assinada ao VALIDAR. [Guia de assinatura](docs/assinatura-icp-brasil.md)
 
 Recentes, posições de leitura e imagens de assinaturas manuscritas lembradas são dados locais do perfil do aplicativo, sem criptografia própria. O Odisigner PDF usa um perfil independente do Folio.
 

@@ -47,6 +47,50 @@ test("declining confirmation makes no private-key request", async () => {
   assert.deepEqual(calls.map(c => c.header.action), ["list"]);
 });
 
+const reserved = { id: "8 0 R", name: "Contract.Buyer", pageNumber: 2, rect: [20, 30, 250, 112], allowVisibleStamp: true };
+const inspection = { signatureCount: 1, hasSignedRevision: true, fields: [reserved], allowNewVisible: false, allowNewInvisible: true };
+
+test("inspection is cancellable and never opens the key store", async () => {
+  let resolveInspection, inspected;
+  const started = new Promise(resolve => { inspected = resolve; });
+  const { service, calls } = fixture({ inspectPdf: async (bytes, signal) => {
+    assert.deepEqual(bytes, pdf);
+    inspected(signal);
+    return new Promise(resolve => { resolveInspection = resolve; });
+  } });
+  const first = service.inspect(pdf, "inspect-1");
+  const signal = await started;
+  assert.equal(service.cancel("inspect-1"), true);
+  assert.equal(signal.aborted, true);
+  resolveInspection(inspection);
+  assert.deepEqual(await first, { cancelled: true });
+  assert.equal(calls.length, 0);
+  assert.deepEqual(await service.inspect(Buffer.from("bad"), "inspect-2"), { error: "invalid_request" });
+});
+
+test("the chosen reserved field is resolved from the supplied PDF for native confirmation", async () => {
+  let approved, prepared;
+  const { service, calls } = fixture({ inspectPdf: async bytes => {
+    assert.deepEqual(bytes, pdf);
+    return inspection;
+  }, confirm: async (_name, _cert, _signal, placement, field) => {
+    approved = { placement, field };
+    return true;
+  }, processPdf: async (bytes, _sign, _signal, _appearance, fieldId) => {
+    prepared = fieldId;
+    return bytes;
+  } });
+  const placement = { pageNumber: reserved.pageNumber, rect: reserved.rect };
+  assert.deepEqual(await service.sign({ ...input(), fieldId: reserved.id, fieldName: "Another field", placement }), { bytes: pdf });
+  assert.deepEqual(approved, { placement, field: reserved });
+  assert.equal(prepared, reserved.id);
+  approved = undefined;
+  assert.deepEqual(await service.sign({ ...input(), fieldId: "9 0 R" }), { error: "pdf_field_unavailable" });
+  assert.deepEqual(await service.sign({ ...input(), fieldId: reserved.id, placement: { ...placement, pageNumber: 3 } }), { error: "invalid_placement" });
+  assert.equal(approved, undefined);
+  assert.ok(calls.every(c => c.header.action === "list"));
+});
+
 test("only immutable placement and the re-read identity reach the PDF worker after approval", async () => {
   const taxId = { type: "CPF", value: "123.456.789-09" };
   const local = { ...cert, stampName: "Titular de teste", taxId };

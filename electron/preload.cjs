@@ -3,6 +3,7 @@ const { contextBridge, ipcRenderer, webUtils } = require("electron");
 
 contextBridge.exposeInMainWorld("folioDesktop", {
   certificates: {
+    inspect: (data, requestId) => ipcRenderer.invoke("folio:certificates-inspect", { data, requestId }),
     list: (password) => ipcRenderer.invoke("folio:certificates-list", password),
     sign: (request) => ipcRenderer.invoke("folio:certificates-sign", request),
     cancel: (requestId) => ipcRenderer.invoke("folio:certificates-cancel", requestId),

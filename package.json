@@ -4,9 +4,10 @@
   "version": "1.16.1",
   "type": "module",
   "scripts": {
+    "postinstall": "node scripts/prepare-libpdf.mjs",
     "assets": "node scripts/copy-pdfjs-assets.mjs && node scripts/copy-ocr-assets.mjs",
     "predev": "npm run assets",
-    "prebuild": "npm run assets",
+    "prebuild": "node scripts/prepare-libpdf.mjs && npm run assets",
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "build:certsign": "node scripts/build-certificate-signer.mjs",

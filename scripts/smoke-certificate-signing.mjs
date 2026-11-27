@@ -14,7 +14,7 @@ export async function checkCertificateSigning(app, page, profile) {
     const state = globalThis.folioCertificateSmoke = { choices: [], signed: [], approve: false };
     const certs = ["First", "Affonso Affonso Comercio Santos"].map((holder, i) => ({ id: (i ? "ab" : "cd").repeat(32), holder,
       stampName: holder, ...(i ? { taxId: { type: "CPF", value: "123.456.789-09" } } : {}), issuer: "Folio Test CA", validUntil: "2099-06-01T12:00:00Z" }));
-    for (const method of ["list", "sign", "cancel"]) ipcMain.removeHandler("folio:certificates-" + method);
+    for (const method of ["list", "inspect", "sign", "cancel"]) ipcMain.removeHandler("folio:certificates-" + method);
     registerCertificateSigning((channel, listener) => ipcMain.handle(channel, listener), () => BrowserWindow.getAllWindows()[0], {
       app,
       runHelper: async (_binary, header) => {
@@ -99,4 +99,35 @@ export async function checkCertificateSigning(app, page, profile) {
   assert.deepEqual(widget.getRectangle(), { x: 55, y: 724, width: 130, height: 54 });
   assert.ok(widget.getAppearances().normal.getContents().length > 0);
   console.log("ok  selected certificate, cancelled approval and visible signature at the chosen position on page 2");
+
+  const cosigned = path.join(profile, "cosigned-copy.pdf");
+  await app.evaluate(({ BrowserWindow, session }, { input, output }) => {
+    globalThis.folioCertificateSmoke.download = new Promise(resolve => session.defaultSession.once("will-download", (_, item) => {
+      item.setSavePath(output);
+      item.once("done", (_done, status) => resolve(status));
+    }));
+    BrowserWindow.getAllWindows()[0].webContents.send("folio:open-file", { name: "Signed contract.pdf",
+      data: process.getBuiltinModule("node:fs").readFileSync(input) });
+  }, { input: file, output: cosigned });
+  const tabs = page.getByRole("tablist", { name: "Open documents" });
+  await tabs.getByRole("tab", { name: "Signed contract.pdf", selected: true }).waitFor();
+  await page.getByRole("button", { name: "More", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Sign with a certificate" }).click();
+  await dialog.getByText("1 existing digital signature.").waitFor();
+  await dialog.getByRole("radio", { name: /^First/ }).check();
+  const stamp = dialog.getByRole("checkbox", { name: "Add a visible stamp" });
+  assert.equal(await stamp.isChecked(), false);
+  assert.equal(await stamp.isEnabled(), false);
+  await sign.click();
+  await dialog.waitFor({ state: "hidden" });
+  assert.equal(await app.evaluate(() => globalThis.folioCertificateSmoke.download), "completed");
+  const firstRevision = readFileSync(file);
+  const secondRevision = readFileSync(cosigned);
+  assert.ok(secondRevision.subarray(0, firstRevision.length).equals(firstRevision));
+  assert.equal((await PDFDocument.load(secondRevision)).getForm().getFields()
+    .filter(item => item.constructor.name === "PDFSignature").length, 2);
+  assert.deepEqual(await app.evaluate(() => globalThis.folioCertificateSmoke.signed), ["ab".repeat(32), "cd".repeat(32)]);
+  await tabs.getByRole("button", { name: "Close Signed contract.pdf", exact: true }).click();
+  await page.locator(".doc-title", { hasText: "Odisigner PDF sample.pdf" }).waitFor();
+  console.log("ok  reopened a signed copy and added a second certificate through the desktop dialog");
 }

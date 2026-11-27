@@ -10,7 +10,9 @@ const messages: Record<string, string> = {
   busy: "Another document is being signed. Try again when it finishes.",
   pdf_invalid: "Odisigner PDF couldn’t read this PDF. It may be damaged or password-protected.",
   pdf_encrypted: "This PDF is encrypted. Open an unencrypted copy to sign it.",
-  pdf_already_signed: "This PDF already has a digital signature or certification. This version supports the first signature only.",
+  pdf_signing_forbidden: "The document’s signing permissions prevent adding another signature.",
+  pdf_signature_history: "Odisigner PDF couldn’t preserve the signature history. Ask the sender for the original signed PDF.",
+  pdf_field_unavailable: "This signature field is unavailable. Reopen this dialog to check the available fields.",
   pdf_restricted_field: "This PDF has signature field requirements that Odisigner PDF cannot fulfill.",
   pdf_a1: "This PDF/A-1 file cannot use the required ICP-Brasil PDF extensions. Open a PDF 1.7 copy to sign it.",
   pdf_xfa: "Odisigner PDF cannot sign this XFA form.",
@@ -23,6 +25,7 @@ const messages: Record<string, string> = {
 const fallbackError = "Odisigner PDF couldn’t sign this copy. Check your certificate and try again.";
 
 interface Revision { bytes: Uint8Array; annotated: boolean }
+interface SigningDocument { bytes: Uint8Array; policy: CertificateInspection; hasEdits: boolean }
 
 interface Props {
   store: CertificateStore;
@@ -30,19 +33,29 @@ interface Props {
   currentPage: number;
   name: string;
   blocked?: string;
-  snapshot(): Promise<Revision | null>;
+  structuralEdits?: boolean;
+  originalBytes(): Promise<Uint8Array>;
+  pendingEdits(): Promise<boolean>;
+  snapshot(original: Uint8Array): Promise<Revision | null>;
   onSigned(bytes: Uint8Array): void;
   onClose(): void;
 }
 
-export function CertificateSigningDialog({ store, pdf, currentPage, name, blocked, snapshot, onSigned, onClose }: Props) {
+export function CertificateSigningDialog({ store, pdf, currentPage, name, blocked, structuralEdits, originalBytes,
+  pendingEdits, snapshot, onSigned, onClose }: Props) {
+  const [document, setDocument] = useState<SigningDocument>();
+  const [consent, setConsent] = useState(false);
+  const [target, setTarget] = useState("");
+  const [fittedField, setFittedField] = useState<string>();
+  const policy = document?.policy;
+  const field = policy?.fields.find(item => item.id === target);
   const [certs, setCerts] = useState<SigningCertificate[]>([]);
   const [selected, setSelected] = useState("");
   const [visibleStamp, setVisibleStamp] = useState(true);
   const [placement, setPlacement] = useState<CertificatePlacement>();
   const [pageInput, setPageInput] = useState(String(currentPage));
   const certificate = certs.find(c => c.id === selected);
-  const [phase, setPhase] = useState<"loading" | "locked" | "choose" | "signing">("loading");
+  const [phase, setPhase] = useState<"inspecting" | "unavailable" | "loading" | "locked" | "choose" | "signing">("inspecting");
   const [error, setError] = useState("");
   const password = useRef("");
   const passwordField = useRef<HTMLInputElement>(null);
@@ -56,7 +69,11 @@ export function CertificateSigningDialog({ store, pdf, currentPage, name, blocke
   // revision used for placement, and share an in-flight snapshot if the stamp is toggled.
   function readRevision() {
     if (!revision.current) {
-      const pending = snapshot().then(copy => {
+      if (!document) throw new Error("Document inspection missing");
+      const source = document.policy.hasSignedRevision
+        ? Promise.resolve({ bytes: document.bytes, annotated: document.hasEdits })
+        : snapshot(document.bytes);
+      const pending = source.then(copy => {
         if (!copy) throw new Error("No document snapshot");
         return copy;
       });
@@ -66,7 +83,7 @@ export function CertificateSigningDialog({ store, pdf, currentPage, name, blocke
     return revision.current;
   }
   const readPreviewRevision = useEffectEvent(readRevision);
-  const wantsPreview = !!certificate && visibleStamp && !blocked && (phase === "choose" || phase === "signing");
+  const wantsPreview = !!certificate && visibleStamp && !!target && !blocked && (phase === "choose" || phase === "signing");
   useEffect(() => {
     if (!wantsPreview) { setPreview(undefined); return; }
     const controller = new AbortController();
@@ -79,6 +96,7 @@ export function CertificateSigningDialog({ store, pdf, currentPage, name, blocke
         const loaded = await loadPdf(copy.bytes, controller.signal);
         if (controller.signal.aborted) { await loaded.loadingTask.destroy(); return; }
         owned = loaded;
+        setPageInput(value => Number(value) > loaded.numPages ? String(loaded.numPages) : value);
       }
       setPreview(owned ?? pdf);
     })().catch(() => { if (!controller.signal.aborted) setPreview("failed"); });
@@ -92,7 +110,7 @@ export function CertificateSigningDialog({ store, pdf, currentPage, name, blocke
   async function list(secret?: string) {
     const ticket = ++generation.current;
     setPhase("loading"); setError(""); setSelected(""); setCerts([]);
-    setPlacement(undefined); setVisibleStamp(true); setPageInput(String(currentPage));
+    setPlacement(undefined); setPageInput(String(currentPage));
     try {
       const result = await store.list(secret);
       if (ticket !== generation.current) return;
@@ -110,6 +128,45 @@ export function CertificateSigningDialog({ store, pdf, currentPage, name, blocke
     }
     setPhase("choose");
   }
+  const inspect = useEffectEvent(async () => {
+    const ticket = ++generation.current;
+    const requestId = crypto.randomUUID();
+    setDocument(undefined); setConsent(false); setTarget(""); setError(""); setPhase("inspecting");
+    try {
+      const bytes = await originalBytes();
+      if (ticket !== generation.current) return;
+      request.current = requestId;
+      const result = await store.inspect(bytes, requestId);
+      if (ticket !== generation.current) return;
+      request.current = "";
+      if ("error" in result || "cancelled" in result) {
+        setError("error" in result ? messages[result.error] ?? fallbackError : "Document inspection was cancelled.");
+        setPhase("unavailable");
+        return;
+      }
+      if (!result.hasSignedRevision && structuralEdits) {
+        setError("Save your edits as a copy and reopen it before signing.");
+        setPhase("unavailable");
+        return;
+      }
+      if (!result.allowNewVisible && !result.allowNewInvisible && !result.fields.length) {
+        setError(messages.pdf_signing_forbidden);
+        setPhase("unavailable");
+        return;
+      }
+      const hasEdits = result.hasSignedRevision && (!!structuralEdits || await pendingEdits());
+      if (ticket !== generation.current) return;
+      setDocument({ bytes, policy: result, hasEdits });
+      setTarget(result.fields.length ? "" : "new");
+      setVisibleStamp(result.fields.length > 0 || result.allowNewVisible);
+      await list();
+    } catch {
+      if (ticket !== generation.current) return;
+      setError(messages.pdf_invalid); setPhase("unavailable");
+    } finally {
+      if (request.current === requestId) request.current = "";
+    }
+  });
   function stop() {
     generation.current++;
     previewWork.current?.abort();
@@ -121,12 +178,19 @@ export function CertificateSigningDialog({ store, pdf, currentPage, name, blocke
   }
   function close() { stop(); onClose(); }
   useLayoutEffect(() => {
-    if (!blocked) void list();
+    if (!blocked) void inspect();
     return stop;
-  }, [store, blocked]);
+  }, [store, blocked, structuralEdits, pdf]);
 
-  const ready = !blocked && phase === "choose" && !!certificate &&
-    (!visibleStamp || (preview && preview !== "failed" && placement?.pageNumber === Number(pageInput)));
+  function selectTarget(id: string) {
+    setTarget(id); setFittedField(undefined); setPlacement(undefined);
+    setVisibleStamp(id === "new" ? !!policy?.allowNewVisible : !!policy?.fields.find(item => item.id === id)?.allowVisibleStamp);
+  }
+  const allowVisibilityChoice = field ? field.allowVisibleStamp : !!policy?.allowNewVisible && !!policy.allowNewInvisible;
+  const allowed = field ? (!visibleStamp || field.allowVisibleStamp)
+    : target === "new" && (visibleStamp ? policy?.allowNewVisible : policy?.allowNewInvisible);
+  const ready = !blocked && phase === "choose" && !!certificate && !!allowed && (!document?.hasEdits || consent) &&
+    (!visibleStamp || (preview && preview !== "failed" && (field ? fittedField === field.id : placement?.pageNumber === Number(pageInput))));
   async function sign() {
     if (!ready || !certificate || request.current) return;
     const requestId = crypto.randomUUID();
@@ -135,8 +199,9 @@ export function CertificateSigningDialog({ store, pdf, currentPage, name, blocke
     try {
       const { bytes: data } = await readRevision();
       if (request.current !== requestId) return;
+      const location = field ? { pageNumber: field.pageNumber, rect: field.rect } : placement;
       const result = await store.sign({ requestId, id: certificate.id, name, data, password: password.current || undefined,
-        ...(visibleStamp && placement ? { placement } : {}) });
+        ...(field ? { fieldId: field.id } : {}), ...(visibleStamp && location ? { placement: location } : {}) });
       if (request.current !== requestId) return;
       if ("bytes" in result) { onSigned(result.bytes); return; }
       if ("error" in result) {
@@ -162,13 +227,20 @@ export function CertificateSigningDialog({ store, pdf, currentPage, name, blocke
       else void sign();
     }}>
       {blocked ? <p>{blocked}</p> : <>
+        {phase === "inspecting" && <p role="status">Checking the document’s signing permissions…</p>}
         {phase === "loading" && <p role="status">Reading installed certificates…</p>}
         {locked && <label>Certificate store password
           <input ref={passwordField} type="password" autoComplete="off" autoFocus required />
         </label>}
         {(phase === "choose" || phase === "signing") && (certs.length ? <>
           <p>Choose the ICP-Brasil A1 certificate to sign a copy of <strong>{name}</strong>.</p>
-          <div className={certificate && visibleStamp ? "certificate-workspace" : undefined}>
+          {!!policy?.signatureCount && <p>{policy.signatureCount} existing digital {policy.signatureCount === 1 ? "signature" : "signatures"}.</p>}
+          {document?.hasEdits && <label className="certificate-visible">
+            <input type="checkbox" name="signOriginal" checked={consent} disabled={phase === "signing"}
+              onChange={event => setConsent(event.target.checked)} />
+            Sign the original PDF. My pending edits will stay in the editor and will be left out of the signed copy.
+          </label>}
+          <div className={wantsPreview ? "certificate-workspace" : undefined}>
             <div className="certificate-options">
               <fieldset disabled={phase === "signing"}>
                 <legend>Installed certificates</legend>
@@ -179,15 +251,26 @@ export function CertificateSigningDialog({ store, pdf, currentPage, name, blocke
                     <small>Expires {new Date(c.validUntil).toLocaleDateString()} · {c.id.slice(-12).toUpperCase()}</small></span>
                 </label>)}
               </fieldset>
-              {certificate && <label className="certificate-visible">
-                <input type="checkbox" checked={visibleStamp} disabled={phase === "signing"} onChange={event => {
-                  setVisibleStamp(event.target.checked); setPlacement(undefined);
+              {certificate && !!policy?.fields.length && <label className="signature-field">Signature field
+                <select aria-label="Signature field" value={target} disabled={phase === "signing"}
+                  onChange={event => selectTarget(event.target.value)}>
+                  <option value="" disabled>Choose a field</option>
+                  {policy.fields.map(item => <option key={item.id} value={item.id}>{item.name} · Page {item.pageNumber}</option>)}
+                  {(policy.allowNewVisible || policy.allowNewInvisible) && <option value="new">Create a new signature field</option>}
+                </select>
+              </label>}
+              {certificate && !!target && <label className="certificate-visible">
+                <input type="checkbox" checked={visibleStamp} disabled={phase === "signing" || !allowVisibilityChoice} onChange={event => {
+                  setVisibleStamp(event.target.checked); setFittedField(undefined); setPlacement(undefined);
                 }} /> Add a visible stamp
               </label>}
+              {certificate && target === "new" && !allowVisibilityChoice && <p>{visibleStamp
+                ? "This document requires a visible signature field." : "This document allows a new signature without a visible stamp."}</p>}
+              {certificate && field && !field.allowVisibleStamp && <p>This field can be signed without adding a visible stamp.</p>}
             </div>
             {wantsPreview && certificate && (preview && preview !== "failed" ?
-              <CertificateStampPlacement pdf={preview} pageInput={pageInput} certificate={certificate}
-                placement={placement} disabled={phase === "signing"} onPlace={setPlacement}
+              <CertificateStampPlacement key={target} pdf={preview} pageInput={field ? String(field.pageNumber) : pageInput} certificate={certificate}
+                field={field} onFieldFit={setFittedField} placement={field ?? placement} disabled={phase === "signing"} onPlace={setPlacement}
                 onPage={value => { setPlacement(undefined); setPageInput(value); }} /> :
               <p className="certificate-page" role={preview === "failed" ? "alert" : "status"}>{preview === "failed"
                 ? "Couldn’t prepare the document preview. Turn the visible stamp off and on to try again."

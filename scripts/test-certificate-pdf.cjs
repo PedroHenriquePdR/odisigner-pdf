@@ -4,7 +4,7 @@ const { test } = require("node:test");
 const {
   PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFNumber, PDFRef, PDFString,
 } = require("pdf-lib");
-const { prepareCertificatePdf } = require("../electron/certificate-pdf.cjs");
+const { inspectCertificatePdf, prepareCertificatePdf } = require("../electron/certificate-pdf.cjs");
 
 const name = PDFName.of;
 const cms = Buffer.from("30050203010203", "hex");
@@ -141,7 +141,7 @@ test("a nested signature value is found even after an empty signature field", as
     doc.catalog.lookup(name("AcroForm")).lookup(name("Fields")).push(parent);
   }, true);
   const copy = Buffer.from(original);
-  await assert.rejects(prepareCertificatePdf(original), /already signed|assinad[oa]/i);
+  await assert.rejects(prepareCertificatePdf(original), { code: "pdf_invalid" });
   assert.deepEqual(original, copy);
 });
 
@@ -156,7 +156,7 @@ test("an existing certification is detected without a signature field", async ()
   const bytes = await documentBytes((doc) => {
     doc.catalog.set(name("Perms"), doc.context.obj({ DocMDP: doc.context.register(doc.context.obj({ Type: "Sig" })) }));
   });
-  await assert.rejects(prepareCertificatePdf(bytes), /certific|already signed/i);
+  await assert.rejects(prepareCertificatePdf(bytes), { code: "pdf_invalid" });
 });
 
 test("encrypted and unparseable PDFs have actionable errors", async () => {
@@ -217,7 +217,45 @@ test("unsigned revisions can be signed but removing a signed field in a later re
   const noVisibleFields = await edited.save({ incremental: true });
   const independent = await PDFDocument.load(noVisibleFields);
   assert.deepEqual(fieldObjects(independent), []);
-  await assert.rejects(prepareCertificatePdf(noVisibleFields), { code: "pdf_already_signed" });
+  await assert.rejects(prepareCertificatePdf(noVisibleFields), { code: "pdf_signature_history" });
+});
+
+test("a second and a third approval preserve each previous revision and never repeat DocMDP", async () => {
+  const original = await documentBytes(undefined, true);
+  let source = original;
+  for (let count = 1; count <= 3; count++) {
+    const output = (await prepareCertificatePdf(source)).finish(cms);
+    assert.deepEqual(output.subarray(0, source.length), source);
+    const document = await PDFDocument.load(output);
+    const fields = fieldObjects(document);
+    assert.equal(fields.length, count);
+    assert.equal(new Set(fields.map(({ field }) => field.lookup(name("T")).decodeText())).size, count);
+    for (const [i, { field }] of fields.entries()) {
+      assert.equal(field.lookup(name("V")).has(name("Reference")), i === 0);
+    }
+    source = output;
+  }
+  assert.equal((await inspectCertificatePdf(source)).signatureCount, 3);
+});
+
+test("the selected existing field is filled in place, even when it is too small for a stamp", async () => {
+  const original = await documentBytes(existingField);
+  const state = await inspectCertificatePdf(original);
+  assert.equal(state.fields.length, 1);
+  assert.equal(state.fields[0].allowVisibleStamp, false);
+  assert.equal(state.hasSignedRevision, false);
+  const [{ id, name: label, pageNumber, rect }] = state.fields;
+  assert.equal(label, "ICP-Brasil");
+  assert.equal(pageNumber, 1);
+  assert.deepEqual(rect, [10, 20, 90, 40]);
+  await assert.rejects(prepareCertificatePdf(original, appearance([10, 20, 90, 40], 1), id), { code: "invalid_placement" });
+  await assert.rejects(prepareCertificatePdf(original, undefined, "missing"), { code: "pdf_field_unavailable" });
+  const signed = (await prepareCertificatePdf(original, undefined, id)).finish(cms);
+  const fields = fieldObjects(await PDFDocument.load(signed));
+  assert.equal(fields.length, 1);
+  assert.equal(fields[0].field.lookup(name("T")).decodeText(), label);
+  assert.equal(fields[0].field.lookup(name("V")).get(name("Type")), name("Sig"));
+  await assert.rejects(prepareCertificatePdf(signed, undefined, id), { code: "pdf_field_unavailable" });
 });
 
 function appearance(rect, pageNumber = 2) {
@@ -399,4 +437,262 @@ test("a holder with an unavailable glyph can sign the same document with the vis
   const [{ field }] = fieldObjects(invisible);
   assert.equal(field.get(name("FT")), name("Sig"));
   assert.equal(field.has(name("AP")), false);
+});
+
+// Construct the previous revision with an independent serializer. A fixed-width
+// range allows inserting the fixture's real offsets without changing its xref.
+async function externalSignature({ permission, lock, timestamp = false, restrictedBlank = false, signedSeed = false, lockPermission, sigFlags = 3 } = {}) {
+  const payload = "30820101DECAFBAD000000";
+  const rangeToken = "[ 0 7111111111 7222222222 7333333333 ]";
+  const input = await documentBytes((doc, page) => {
+    const obj = values => doc.context.obj(values);
+    const register = values => doc.context.register(obj(values));
+    const refs = [];
+    if (permission) refs.push(register({ TransformMethod: "DocMDP", TransformParams: register({ P: permission }) }));
+    if (lock) refs.push(register({ TransformMethod: "FieldMDP", TransformParams: register({
+      Action: lock.action, ...(lock.names ? { Fields: lock.names.map(PDFString.of) } : {}),
+    }) }));
+    const value = register({
+      Type: timestamp ? "DocTimeStamp" : "Sig", Filter: "Adobe.PPKLite",
+      SubFilter: timestamp ? "ETSI.RFC3161" : "adbe.pkcs7.detached",
+      ...(refs.length ? { Reference: refs } : {}),
+      ByteRange: [0, 7111111111, 7222222222, 7333333333], Contents: PDFHexString.of(payload),
+    });
+    if (permission) doc.catalog.set(name("Perms"), obj({ DocMDP: value }));
+    doc.catalog.set(name("DSS"), register({ VRI: {}, Certs: [], OCSPs: [], CRLs: [] }));
+    const signed = register({
+      FT: "Sig", T: PDFString.of("External"), V: value, Subtype: "Widget", Rect: [0, 0, 0, 0],
+      ...(signedSeed ? { SV: { Filter: "Adobe.PPKLite" } } : {}),
+      ...(lockPermission ? { Lock: { Action: "Include", Fields: [], P: lockPermission } } : {}),
+    });
+    const reserved = register({ FT: "Sig", T: PDFString.of("Consents") });
+    const sequence = register({ T: PDFString.of("Second"), Parent: reserved, ...(restrictedBlank ? { Lock: {} } : {}) });
+    const placement = register({ Subtype: "Widget", Parent: sequence, Rect: [5, 20, 195, 90] });
+    doc.context.lookup(reserved).set(name("Kids"), obj([sequence]));
+    doc.context.lookup(sequence).set(name("Kids"), obj([placement]));
+    doc.catalog.set(name("AcroForm"), register({ Fields: [signed, reserved], ...(sigFlags === null ? {} : { SigFlags: sigFlags }) }));
+    page.node.set(name("Annots"), obj([signed, placement]));
+  });
+  const start = input.indexOf("<" + payload + ">");
+  const pos = input.indexOf(rangeToken);
+  assert.ok(start > 0 && pos > 0);
+  const end = start + payload.length + 2;
+  const actual = "[0 " + start + " " + end + " " + (input.length - end) + "]";
+  input.write(actual.padEnd(rangeToken.length, " "), pos, "ascii");
+  return input;
+}
+
+test("an external approval permits a new visible signature, preserving its field, DSS and sealed bytes", async () => {
+  const source = await externalSignature();
+  const policy = await inspectCertificatePdf(source);
+  assert.equal(policy.allowNewVisible, true);
+  assert.equal(policy.fields[0].allowVisibleStamp, false, "a separate widget can still be filled without changing its appearance");
+  const output = (await prepareCertificatePdf(source, appearance([5, 20, 195, 90], 1))).finish(cms);
+  assert.deepEqual(output.subarray(0, source.length), source);
+  const pdf = await PDFDocument.load(output);
+  assert.ok(pdf.catalog.lookup(name("DSS")).has(name("VRI")));
+  assert.ok(pdf.catalog.lookup(name("Extensions")).has(name("ESIC")));
+  const fields = pdf.getForm().getFields();
+  assert.deepEqual(fields.map(f => f.getName()), ["External", "Consents.Second", "ICP-Brasil"]);
+  assert.ok(fields[2].acroField.dict.has(name("AP")));
+  assert.equal(fields[2].acroField.dict.lookup(name("V")).has(name("Reference")), false);
+});
+
+test("a timestamp is retained without counting it as a signer or adding a certification", async () => {
+  const file = await externalSignature({ timestamp: true });
+  assert.equal((await inspectCertificatePdf(file)).signatureCount, 0);
+  assert.equal((await inspectCertificatePdf(file)).hasSignedRevision, true);
+  const output = (await prepareCertificatePdf(file)).finish(cms);
+  assert.equal((await inspectCertificatePdf(output)).signatureCount, 1);
+  assert.deepEqual(output.subarray(0, file.length), file);
+  const pdf = await PDFDocument.load(output);
+  const fields = pdf.getForm().getFields();
+  assert.equal(fields[0].acroField.dict.lookup(name("V")).get(name("Type")), name("DocTimeStamp"));
+  assert.equal(fields[2].acroField.dict.lookup(name("V")).has(name("Reference")), false);
+});
+
+test("DocMDP forbids signing at P=1 and permits an existing field or a new invisible approval at P=2/3", async () => {
+  await assert.rejects(inspectCertificatePdf(await externalSignature({ permission: 1 })), { code: "pdf_signing_forbidden" });
+  for (const permission of [2, 3]) {
+    const input = await externalSignature({ permission });
+    const state = await inspectCertificatePdf(input);
+    assert.equal(state.signatureCount, 1);
+    assert.equal(state.allowNewVisible, false);
+    assert.equal(state.allowNewInvisible, true);
+    const [choice] = state.fields;
+    assert.equal(choice.name, "Consents.Second");
+    const mark = appearance(choice.rect, choice.pageNumber);
+    await assert.rejects(prepareCertificatePdf(input, mark), { code: "pdf_signing_forbidden" });
+    await assert.rejects(prepareCertificatePdf(input, appearance([5, 22, 195, 92], 1), choice.id), { code: "invalid_placement" });
+    assert.equal(choice.allowVisibleStamp, false, "separate widget in a certified document");
+    await assert.rejects(prepareCertificatePdf(input, mark, choice.id), { code: "invalid_placement" });
+    const output = (await prepareCertificatePdf(input, undefined, choice.id)).finish(cms);
+    assert.deepEqual(output.subarray(0, input.length), input);
+    const pdf = await PDFDocument.load(output);
+    const fields = pdf.getForm().getFields();
+    assert.deepEqual(fields.map(f => f.getName()), ["External", "Consents.Second"]);
+    assert.equal(fields[1].acroField.dict.lookup(name("V")).has(name("Reference")), false);
+    const widget = fields[1].acroField.dict.lookup(name("Kids")).lookup(0);
+    assert.equal(widget.has(name("AP")), false);
+    assert.deepEqual(widget.lookup(name("Rect")).asArray().map(n => n.asNumber()), choice.rect);
+    assert.equal(pdf.catalog.lookup(name("Perms")).get(name("DocMDP")).toString(), fields[0].acroField.dict.get(name("V")).toString());
+    assert.equal((await inspectCertificatePdf((await prepareCertificatePdf(input)).finish(cms))).signatureCount, 2);
+  }
+});
+
+test("FieldMDP locks apply to qualified fields, descendants and new signature fields", async () => {
+  const base = await externalSignature();
+  const fieldId = (await inspectCertificatePdf(base)).fields[0].id;
+  const include = await externalSignature({ lock: { action: "Include", names: ["Consents"] } });
+  const filtered = await inspectCertificatePdf(include);
+  assert.deepEqual(filtered.fields, []);
+  assert.equal(filtered.allowNewInvisible, true);
+  await assert.rejects(prepareCertificatePdf(include, undefined, fieldId), { code: "pdf_field_unavailable" });
+
+  const exclude = await externalSignature({ lock: { action: "Exclude", names: ["Consents.Second"] } });
+  const only = await inspectCertificatePdf(exclude);
+  assert.deepEqual(only.fields.map(f => f.name), ["Consents.Second"]);
+  assert.equal(only.allowNewVisible, false);
+  assert.equal(only.allowNewInvisible, false);
+  await assert.rejects(prepareCertificatePdf(exclude), { code: "pdf_signing_forbidden" });
+  assert.deepEqual((await prepareCertificatePdf(exclude, undefined, only.fields[0].id)).finish(cms).subarray(0, exclude.length), exclude);
+  await assert.rejects(inspectCertificatePdf(await externalSignature({ lock: { action: "All" } })), { code: "pdf_signing_forbidden" });
+  await assert.rejects(inspectCertificatePdf(await externalSignature({ lock: { action: "Unknown" } })), { code: "pdf_restricted_field" });
+});
+
+test("a later xref cannot loosen signed DocMDP or change the signature dictionary", async () => {
+  const { PDF, PdfNumber, PdfName } = await import("@libpdf/core");
+  for (const mode of ["permission", "signature", "catalog"]) {
+    const source = await externalSignature({ permission: 1 });
+    const pdf = await PDF.load(source);
+    const resolve = r => pdf.getObject(r);
+    const perms = pdf.getCatalog().getDict("Perms", resolve);
+    const sig = perms.getDict("DocMDP", resolve);
+    if (mode === "permission") {
+      sig.getArray("Reference", resolve).at(0, resolve).getDict("TransformParams", resolve).set("P", PdfNumber.of(3));
+    } else if (mode === "signature") {
+      sig.set("Filter", PdfName.of("PBAD_PAdES"));
+    } else {
+      pdf.getCatalog().delete("Perms");
+    }
+    const updated = await pdf.save({ incremental: true });
+    await assert.rejects(inspectCertificatePdf(updated), { code: "pdf_signature_history" });
+  }
+});
+
+test("existing merged fields retain their original position; invisible, hidden and NoView widgets cannot receive a stamp", async () => {
+  for (const flag of [0, 4, 1, 2, 32]) {
+    const source = await documentBytes((doc, page) => existingField(doc, page, { Rect: [10, 20, 195, 90], F: flag }));
+    const [field] = (await inspectCertificatePdf(source)).fields;
+    assert.equal(field.allowVisibleStamp, flag === 0 || flag === 4);
+    assert.equal(field.printsStamp, flag === 4);
+    const mark = appearance(field.rect, field.pageNumber);
+    if (flag !== 0 && flag !== 4) {
+      await assert.rejects(prepareCertificatePdf(source, mark, field.id), { code: "invalid_placement" });
+      assert.ok((await prepareCertificatePdf(source, undefined, field.id)).finish(cms));
+    } else {
+      const pdf = await PDFDocument.load((await prepareCertificatePdf(source, mark, field.id)).finish(cms));
+      assert.equal(fieldObjects(pdf).length, 1);
+      assert.ok(fieldObjects(pdf)[0].field.has(name("AP")));
+      assert.equal(fieldObjects(pdf)[0].field.lookup(name("F")).asNumber(), flag);
+    }
+  }
+});
+
+test("eight-byte xref stream offsets preserve previous revisions when countersigning", async () => {
+  const source = await externalSignature();
+  const previous = Number(/startxref\s+(\d+)\s+%%EOF\s*$/.exec(source.toString("latin1"))[1]);
+  const document = await PDFDocument.load(source);
+  const num = document.context.largestObjectNumber + 1;
+  const offset = source.length + 1;
+  const bytes = Buffer.alloc(11);
+  bytes[0] = 1;
+  bytes.writeBigUInt64BE(BigInt(offset), 1);
+  const header = "\n" + num + " 0 obj\n<< /Type /XRef /Size " + (num + 1) + " /Root " + document.context.trailerInfo.Root
+    + " /Index [" + num + " 1] /Prev " + previous + " /W [1 8 2] /Length 11 >>\nstream\n";
+  const file = Buffer.concat([source, Buffer.from(header), bytes, Buffer.from("\nendstream\nendobj\nstartxref\n" + offset + "\n%%EOF\n")]);
+  assert.equal((await PDFDocument.load(file)).getForm().getFields().length, 2);
+  assert.equal((await inspectCertificatePdf(file)).signatureCount, 1);
+  const signed = (await prepareCertificatePdf(file)).finish(cms);
+  assert.deepEqual(signed.subarray(0, file.length), file);
+  assert.equal((await inspectCertificatePdf(signed)).signatureCount, 2);
+
+  // Same valid xref structure, with only its encoded offset changed. Exercise the
+  // parser's width guard before any attempt to resolve the out-of-file object.
+  const overflow = Buffer.from(file);
+  overflow.writeBigUInt64BE(1n << 48n, source.length + Buffer.byteLength(header) + 1);
+  const { PDF } = await import("@libpdf/core");
+  await assert.rejects(PDF.load(overflow, { lenient: false }), {
+    name: "XRefParseError", message: "XRef stream offset exceeds 48 bits",
+  });
+  await assert.rejects(inspectCertificatePdf(overflow), { code: "pdf_invalid" });
+});
+
+test("removing a reserved signature field's restrictions after signing cannot open a new destination", async () => {
+  const source = await externalSignature({ restrictedBlank: true });
+  await assert.rejects(inspectCertificatePdf(source), { code: "pdf_restricted_field" });
+  const { PDF } = await import("@libpdf/core");
+  const pdf = await PDF.load(source);
+  const resolve = ref => pdf.getObject(ref);
+  const fields = pdf.getCatalog().getDict("AcroForm", resolve).getArray("Fields", resolve);
+  fields.at(1, resolve).getArray("Kids", resolve).at(0, resolve).delete("Lock");
+  const reopened = await pdf.save({ incremental: true });
+  await assert.rejects(inspectCertificatePdf(reopened), { code: "pdf_signature_history" });
+});
+
+test("updating an ESIC entry shared by another extension preserves that extension's declaration", async () => {
+  const file = await documentBytes(doc => {
+    const shared = doc.context.register(doc.context.obj({ BaseVersion: "1.7", ExtensionLevel: 1 }));
+    doc.catalog.set(name("Extensions"), doc.context.register(doc.context.obj({ Example: shared, ESIC: shared })));
+  });
+  const result = await PDFDocument.load((await prepareCertificatePdf(file)).finish(cms));
+  const extensions = result.catalog.lookup(name("Extensions"));
+  assert.equal(extensions.lookup(name("Example")).lookup(name("ExtensionLevel")).asNumber(), 1);
+  assert.equal(extensions.lookup(name("ESIC")).lookup(name("ExtensionLevel")).asNumber(), 2);
+});
+
+test("seed values on a filled field allow an independently chosen new approval", async () => {
+  const input = await externalSignature({ signedSeed: true, permission: 2 });
+  const options = await inspectCertificatePdf(input);
+  assert.equal(options.allowNewInvisible, true);
+  const output = (await prepareCertificatePdf(input)).finish(cms);
+  const pdf = await PDFDocument.load(output);
+  assert.equal(fieldObjects(pdf)[0].field.lookup(name("SV")).get(name("Filter")), name("Adobe.PPKLite"));
+  assert.equal((await inspectCertificatePdf(output)).signatureCount, 2);
+});
+
+test("DocMDP without catalog permissions and a signed field lock with /P both limit new visible fields", async () => {
+  const ours = (await prepareCertificatePdf(await documentBytes())).finish(cms);
+  const withLock = await externalSignature({ lockPermission: 2 });
+  for (const source of [ours, withLock]) {
+    const policy = await inspectCertificatePdf(source);
+    assert.equal(policy.allowNewVisible, false);
+    assert.equal(policy.allowNewInvisible, true);
+    await assert.rejects(prepareCertificatePdf(source, appearance([5, 20, 195, 90], 1)), { code: "pdf_signing_forbidden" });
+    assert.ok((await prepareCertificatePdf(source)).finish(cms));
+  }
+});
+
+test("repeated instances of an ordinary form field remain available after signing", async () => {
+  const input = await documentBytes((doc, page) => {
+    const instances = [0, 30].map(bottom => doc.context.register(doc.context.obj({
+      Type: "Annot", Subtype: "Widget", FT: "Tx", T: PDFString.of("Repeated"),
+      V: PDFString.of("Initial"), Rect: [0, bottom, 120, bottom + 25], P: page.ref,
+    })));
+    page.node.set(name("Annots"), doc.context.obj(instances));
+    doc.catalog.set(name("AcroForm"), doc.context.obj({ Fields: instances }));
+  });
+  const output = (await prepareCertificatePdf(input)).finish(cms);
+  const fields = fieldObjects(await PDFDocument.load(output));
+  assert.equal(fields.length, 3);
+  assert.deepEqual(fields.slice(0, 2).map(f => f.field.lookup(name("V")).decodeText()), ["Initial", "Initial"]);
+});
+
+test("approval preserves SigFlags of a previously signed form including its absence", async () => {
+  for (const sigFlags of [null, 1, 3]) {
+    const input = await externalSignature({ sigFlags });
+    const output = (await prepareCertificatePdf(input)).finish(cms);
+    const form = (await PDFDocument.load(output)).catalog.lookup(name("AcroForm"));
+    assert.equal(form.lookup(name("SigFlags"))?.asNumber(), sigFlags ?? undefined);
+  }
 });

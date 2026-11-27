@@ -31,6 +31,8 @@ O Odisigner PDF deriva do Folio, cujo aviso de copyright está preservado na lic
 As licenças das bibliotecas JavaScript usadas para preparar a assinatura acompanham o aplicativo em
 `licenses/certificate-pdf/`. As licenças e os avisos do executável de assinatura estão em `licenses/certsign-licenses.txt`.
 
+O Odisigner PDF adapta a leitura de referências cruzadas da LibPDF 0.5.3 para aceitar posições codificadas em oito bytes com zeros à esquerda. A adaptação mantém o limite numérico da biblioteca.
+
 O documento de demonstração em `public/sample.pdf` foi escrito para o Folio e adaptado para o Odisigner PDF sob a mesma licença MIT.
 
 ## remark-math and rehype-katex
