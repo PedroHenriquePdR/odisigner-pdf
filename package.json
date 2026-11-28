@@ -1,7 +1,7 @@
 {
   "name": "odisigner-pdf",
   "private": true,
-  "version": "1.16.1",
+  "version": "1.16.2",
   "type": "module",
   "scripts": {
     "postinstall": "node scripts/prepare-libpdf.mjs",
@@ -160,7 +160,9 @@
       {
         "from": "node_modules/@libpdf/core/node_modules",
         "to": "licenses/certificate-pdf/@libpdf/core/node_modules",
-        "filter": ["{@noble/hashes,lru-cache,pako}/LICENSE*"]
+        "filter": [
+          "{@noble/hashes,lru-cache,pako}/LICENSE*"
+        ]
       }
     ],
     "electronFuses": {
@@ -235,7 +237,10 @@
     },
     "deb": {
       "artifactName": "Odisigner-PDF-linux-amd64.deb",
-      "fpm": ["--depends", "libasound2t64 | libasound2"],
+      "fpm": [
+        "--depends",
+        "libasound2t64 | libasound2"
+      ],
       "afterInstall": "build/linux/after-install.tpl",
       "afterRemove": "build/linux/after-remove.tpl"
     }
