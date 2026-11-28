@@ -235,6 +235,7 @@
     },
     "deb": {
       "artifactName": "Odisigner-PDF-linux-amd64.deb",
+      "fpm": ["--depends", "libasound2t64 | libasound2"],
       "afterInstall": "build/linux/after-install.tpl",
       "afterRemove": "build/linux/after-remove.tpl"
     }
