@@ -36,16 +36,18 @@ npm ci
 npm run app
 ```
 
-O último comando compila o assinador nativo e abre o aplicativo. A interface está em inglês e o selo do certificado está em português. Para usar o leitor no navegador durante o desenvolvimento, execute `npm run dev`. A assinatura com certificado exige o aplicativo desktop. No Ubuntu com restrição de namespaces, veja o ajuste para o Electron caso ele informe um erro de sandbox na primeira execução. [Execução no Ubuntu](CONTRIBUTING.md#sandbox-do-electron-no-ubuntu)
+O último comando compila o assinador nativo e abre o aplicativo. A interface começa em português do Brasil. Em **Configurações → Geral → Idioma**, escolha **English** para mudar para inglês. A preferência vale para as abas abertas e para a próxima execução. O selo do certificado A1 usa português.
+
+Para usar o leitor no navegador durante o desenvolvimento, execute `npm run dev`. A assinatura com certificado exige o aplicativo desktop. No Ubuntu com restrição de namespaces, veja o ajuste para o Electron caso ele informe um erro de sandbox na primeira execução. [Execução no Ubuntu](CONTRIBUTING.md#sandbox-do-electron-no-ubuntu)
 
 ## Assinar um PDF
 
 1. Importe o seu A1 no repositório do usuário. No Windows, use **Usuário Atual → Pessoal**. No Ubuntu, use o banco NSS compartilhado com o Chromium. No macOS, use o chaveiro do usuário.
-2. Abra um PDF no aplicativo e escolha **More → Sign with a certificate**. Selecione o titular e confira o emissor e a validade.
+2. Abra um PDF no aplicativo e escolha **Mais → Assinar com certificado**. Selecione o titular e confira o emissor e a validade.
 3. Se o PDF já tiver assinaturas, o diálogo mostrará a quantidade encontrada. Escolha um campo de assinatura disponível ou crie outro quando as permissões do documento permitirem. Para posicionar um selo novo, escolha a página e clique na prévia. Também é possível assinar sem acrescentar um selo.
-4. Clique em **Sign copy** e confirme no diálogo do sistema. O aplicativo grava uma cópia com o sufixo `(signed).pdf`. O arquivo de origem é preservado.
+4. Clique em **Assinar cópia** e confirme no diálogo do sistema. O nome sugerido termina em `(assinado).pdf` na interface em português. O aplicativo preserva o arquivo de origem.
 
-A cópia pode seguir para o próximo titular assinar. Cada assinatura ocupa uma revisão do mesmo PDF. O selo pode mostrar o CPF ou CNPJ completo quando o certificado identifica o titular de forma inequívoca. O comando **Sign** da barra de ferramentas insere uma imagem da assinatura manuscrita. [Guia de assinatura, repositórios de certificados e limites](docs/assinatura-icp-brasil.md)
+A cópia pode seguir para o próximo titular assinar. Cada assinatura ocupa uma revisão do mesmo PDF. O selo pode mostrar o CPF ou CNPJ completo quando o certificado identifica o titular de forma inequívoca. O comando **Assinar** da barra de ferramentas insere uma imagem da assinatura manuscrita. [Guia de assinatura, repositórios de certificados e limites](docs/assinatura-icp-brasil.md)
 
 Para conferir uma assinatura ICP-Brasil, o titular pode enviar a cópia assinada ao serviço **VALIDAR**, do ITI. A verificação automatizada do projeto usa OpenSSL e certificados fictícios. A aceitação de um documento assinado com um A1 real no VALIDAR ainda está pendente. [VALIDAR do ITI](https://validar.iti.gov.br/)
 
@@ -55,6 +57,8 @@ Para conferir uma assinatura ICP-Brasil, o titular pode enviar a cópia assinada
 - Busca, realce, notas, desenho, caixas de texto e edição de texto e imagens em PDFs compatíveis.
 - Reconhecimento de texto em digitalizações, reorganização e exportação de páginas, salvamento de cópias e impressão avançada. [Guia de impressão](docs/printing.md)
 - Perguntas sobre o documento com um provedor de IA escolhido pelo usuário. O envio de conteúdo ocorre quando você faz uma pergunta.
+
+O reconhecimento de texto (OCR) começa em português e funciona sem conexão desde a primeira digitalização. O modelo de inglês também acompanha o aplicativo. Em **Configurações → Geral → Idiomas de OCR**, você pode combinar idiomas ou baixar modelos adicionais para usar sem conexão. A escolha do idioma da interface é independente dos idiomas de OCR. Preferências de OCR já salvas continuam em vigor.
 
 O guia original em inglês detalha os atalhos, a edição, as anotações e outros recursos de leitura herdados do Folio. [Guia da versão de origem](https://github.com/PedroHenriquePdR/odisigner-pdf/blob/2d3df1129c84b40e3ba2e7db9f14277be1a4a245/README.md#read-and-navigate)
 

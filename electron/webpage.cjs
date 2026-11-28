@@ -1,6 +1,7 @@
 // Turns a webpage into a PDF: load it in a hidden, locked-down window, then print it with Chromium.
 // The page runs in its own throwaway session (no cookies or storage shared with Odisigner PDF or other
 // captures), sandboxed, with no Node.js, no permissions, no pop-ups, and no downloads.
+const { message } = require("./locale.cjs");
 const { app, BrowserWindow, session } = require("electron");
 const crypto = require("node:crypto");
 const { safePdfName } = require("./filenames.cjs");
@@ -142,13 +143,13 @@ async function captureWebpage(rawUrl, approvedLocal, signal) {
         generateDocumentOutline: true,
         generateTaggedPDF: true,
       });
-      if (data.length > MAX_DOCUMENT_BYTES) return { error: "The converted webpage is larger than 300 MB." };
+      if (data.length > MAX_DOCUMENT_BYTES) return { error: message("The converted webpage is larger than 300 MB.") };
       return { name: safePdfName(contents.getTitle(), new URL(contents.getURL() || url.toString()).hostname), data };
     })(), TOTAL_TIMEOUT_MS, "timeout")]);
   } catch (error) {
     if (signal?.aborted) return { cancelled: true };
-    if (error?.message === "timeout") return { error: "The webpage took too long to load." };
-    return { error: `Couldn't load that webpage${error?.code ? ` (${error.code})` : ""}.` };
+    if (error?.message === "timeout") return { error: message("The webpage took too long to load.") };
+    return { error: error?.code ? message("Couldn't load that webpage ({code}).", { code: error.code }) : message("Couldn't load that webpage.") };
   } finally {
     win?.destroy();
     guard.close();

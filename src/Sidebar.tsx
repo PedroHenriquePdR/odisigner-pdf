@@ -1,3 +1,4 @@
+import { t, useLocale } from "./i18n";
 import { memo, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { renderThumbnail, type OutlineItem, type PDFDocumentProxy } from "./pdf";
@@ -62,19 +63,19 @@ export function Sidebar({ pdf, page, rotation, onSelectPage, onSelectDest, draft
     <aside className={`sidebar tab-${tab}`}>
       <div className="sidebar-tabs" role="tablist">
         <button role="tab" aria-selected={tab === "pages"} className={tab === "pages" ? "on" : ""} onClick={() => setTab("pages")}>
-          Pages
+          {t("Pages")}
         </button>
         <button role="tab" aria-selected={tab === "outline"} className={tab === "outline" ? "on" : ""} onClick={() => setTab("outline")}>
-          Outline
+          {t("Outline")}
         </button>
         <button role="tab" aria-selected={tab === "notes"} className={tab === "notes" ? "on" : ""} onClick={() => setTab("notes")}>
-          Notes{noteCount > 0 && <span className="tab-count">{noteCount}</span>}
+          {t("Notes")}{noteCount > 0 && <span className="tab-count">{noteCount}</span>}
         </button>
       </div>
       {tab === "pages" && (
         <button type="button" className="bookmark-filter" aria-pressed={bookmarkedOnly} disabled={bookmarkedPages === null}
-          title={bookmarkedOnly ? "Show all pages" : "Show bookmarked pages"} onClick={() => setBookmarkedOnly(only => !only)}>
-          <Icon name="bookmark" size={13} /> Bookmarked
+          title={bookmarkedOnly ? t("Show all pages") : t("Show bookmarked pages")} onClick={() => setBookmarkedOnly(only => !only)}>
+          <Icon name="bookmark" size={13} /> {t("Bookmarked")}
         </button>
       )}
       <div className="sidebar-scroll">
@@ -87,7 +88,7 @@ export function Sidebar({ pdf, page, rotation, onSelectPage, onSelectDest, draft
         ) : outline === null ? null : outline.length === 0 ? (
           <div className="empty-outline">
             <Icon name="list" size={22} />
-            <p>This document has no outline.</p>
+            <p>{t("This document has no outline.")}</p>
           </div>
         ) : (
           <ul className="outline">
@@ -100,7 +101,7 @@ export function Sidebar({ pdf, page, rotation, onSelectPage, onSelectDest, draft
       {tab !== "notes" && pdf.numPages > 1 && (
         <div className="organize-actions">
           <button className="link small" onClick={() => organize()}>
-            <Icon name="grid" size={14} /> Organize pages
+            <Icon name="grid" size={14} /> {t("Organize pages")}
           </button>
         </div>
       )}
@@ -114,7 +115,7 @@ function OutlineNode({ item, onSelect, depth }: { item: OutlineItem; onSelect: (
   return (
     <li>
       <div className="outline-row" style={{ paddingLeft: 8 + depth * 14 }}>
-        <button className={`outline-toggle ${hasKids ? "" : "hidden"} ${open ? "open" : ""}`} onClick={() => setOpen(!open)} tabIndex={hasKids ? 0 : -1} aria-label="Expand">
+        <button className={`outline-toggle ${hasKids ? "" : "hidden"} ${open ? "open" : ""}`} onClick={() => setOpen(!open)} tabIndex={hasKids ? 0 : -1} aria-label={open ? t("Collapse") : t("Expand")} aria-expanded={hasKids ? open : undefined}>
           <Icon name="chevronRight" size={13} />
         </button>
         <button
@@ -261,22 +262,22 @@ function PageOrganizer({ pdf, page, rotation, onSelect, draft, onDraft, onSave, 
   }, []);
 
   return (
-    <aside ref={ref} className="sidebar" aria-label="Organize pages">
+    <aside ref={ref} className="sidebar" aria-label={t("Organize pages")}>
       <div className="organize-head">
-        <strong>Organize pages</strong>
-        <p>Drag a page to move it. {keys("Ctrl")}-click or Shift-click to select several pages. Save the result as a new PDF.</p>
-        <div className="organize-tools" role="toolbar" aria-label="Page tools">
+        <strong>{t("Organize pages")}</strong>
+        <p>{keys(t("Drag a page to move it. Ctrl-click or Shift-click to select several pages. Save the result as a new PDF."))}</p>
+        <div className="organize-tools" role="toolbar" aria-label={t("Page tools")}>
           <button className="pill-btn" onClick={remove} disabled={!canDelete}
-            aria-label={selected.length > 1 ? `Delete ${selected.length} pages` : "Delete page"} title="Delete (Delete)">
+            aria-label={selected.length > 1 ? t("Delete {count} pages", { count: selected.length }) : t("Delete page")} title={t("Delete (Delete)")}>
             <Icon name="trash" size={16} />
           </button>
           <span className="organize-tools-gap" />
           <button className="pill-btn" onClick={() => step(true)} disabled={saving || !draft.undo.length}
-            aria-label="Undo" title={keys("Undo (Ctrl+Z)")}>
+            aria-label={t("Undo")} title={keys(t("Undo (Ctrl+Z)"))}>
             <Icon name="undo" size={16} />
           </button>
           <button className="pill-btn" onClick={() => step(false)} disabled={saving || !draft.redo.length}
-            aria-label="Redo" title={keys("Redo (Ctrl+Shift+Z)")}>
+            aria-label={t("Redo")} title={keys(t("Redo (Ctrl+Shift+Z)"))}>
             <Icon name="redo" size={16} />
           </button>
         </div>
@@ -284,10 +285,10 @@ function PageOrganizer({ pdf, page, rotation, onSelect, draft, onDraft, onSave, 
           e.preventDefault();
           move(active.key, (e.currentTarget.elements.namedItem("position") as HTMLInputElement).valueAsNumber);
         }}>
-          <label htmlFor="page-position">Move page {active.page} to</label>
+          <label htmlFor="page-position">{t("Move page {page} to", { page: active.page })}</label>
           <input key={`${active.key}-${position}`} id="page-position" name="position" type="number" required
             min={1} max={rows.length} defaultValue={position} disabled={saving} />
-          <button className="link small" disabled={saving}>Move</button>
+          <button className="link small" disabled={saving}>{t("Move")}</button>
         </form>}
       </div>
       <div className="sidebar-scroll">
@@ -295,11 +296,11 @@ function PageOrganizer({ pdf, page, rotation, onSelect, draft, onDraft, onSave, 
           rows={rows} activeKey={activeKey} picks={{ selected: picked, onPick: pick }} onMove={saving ? undefined : move} />
       </div>
       <div className="organize-actions">
-        <button className="btn ghost" onClick={() => onDraft(null)} disabled={saving}>{onOpenCopy ? "Done" : "Cancel"}</button>
-        <button className="btn primary" onClick={save} disabled={!changed || saving}>{saving ? "Saving…" : "Save organized copy"}</button>
+        <button className="btn ghost" onClick={() => onDraft(null)} disabled={saving}>{onOpenCopy ? t("Done") : t("Cancel")}</button>
+        <button className="btn primary" onClick={save} disabled={!changed || saving}>{saving ? t("Saving…") : t("Save organized copy")}</button>
       </div>
       {onOpenCopy && <div className="organize-actions"><button className="link small" onClick={onOpenCopy}>
-        <Icon name="book" size={14} /> Open organized copy
+        <Icon name="book" size={14} /> {t("Open organized copy")}
       </button></div>}
     </aside>
   );
@@ -333,7 +334,7 @@ function PageMenu({ target, count, all, onExport, onOrganize, onClose }: {
   const dismiss = () => { onClose(); target.thumbnail.focus({ preventScroll: true }); };
   const run = (action: () => void) => () => { dismiss(); action(); };
   return createPortal(
-    <div ref={ref} className="menu page-export-menu" role="menu" aria-label="Page actions" onKeyDown={e => {
+    <div ref={ref} className="menu page-export-menu" role="menu" aria-label={t("Page actions")} onKeyDown={e => {
       if (e.key === "Escape" || e.key === "Tab") { e.stopPropagation(); dismiss(); }
       if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
       e.preventDefault();
@@ -342,12 +343,12 @@ function PageMenu({ target, count, all, onExport, onOrganize, onClose }: {
       items[(at + (e.key === "ArrowDown" ? 1 : items.length - 1)) % items.length]?.focus();
     }}>
       <button role="menuitem" onClick={run(() => onOrganize("delete"))} disabled={all}
-        title={all ? "A PDF needs at least one page." : undefined}>
-        <Icon name="trash" size={16} />{count === 1 ? "Delete page" : `Delete ${count} pages`}
+        title={all ? t("A PDF needs at least one page.") : undefined}>
+        <Icon name="trash" size={16} />{count === 1 ? t("Delete page") : t("Delete {count} pages", { count })}
       </button>
       <hr />
       <button role="menuitem" onClick={run(onExport)}>
-        <Icon name="download" size={16} />{count === 1 ? "Export this page…" : `Export ${count} selected pages…`}
+        <Icon name="download" size={16} />{count === 1 ? t("Export this page…") : t("Export {count} selected pages…", { count })}
       </button>
     </div>, document.body);
 }
@@ -546,7 +547,7 @@ function Thumbnails({ pdf, page, rotation, onSelect, rows, activeKey, picks, onM
       onDragEnd={() => setDropTarget(null)}>
       {count === 0 && <div className="empty-outline" role="status">
         <Icon name="bookmark" size={22} />
-        <p>No bookmarked pages yet.</p>
+        <p>{t("No bookmarked pages yet.")}</p>
       </div>}
       <div aria-hidden="true" style={{ height: layout.tops[Math.min(range.start, count)], flexShrink: 0 }} />
       {Array.from({ length: Math.max(0, end - range.start) }, (_, i) => {
@@ -598,6 +599,7 @@ const Thumb = memo(function Thumb({
   bookmarked?: boolean;
   onToggleBookmark?: Props["onToggleBookmark"];
 }) {
+  useLocale();
   const id = useId();
   const ref = useRef<HTMLButtonElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -631,12 +633,12 @@ const Thumb = memo(function Thumb({
         className={`thumb ${(showSelection ? selected : active) ? "on" : ""} ${dropTarget ? "drop-target" : ""}`}
         onClick={e => onSelect(rowKey, e)} aria-current={active ? "page" : undefined} aria-pressed={selected}
         aria-haspopup={selected !== undefined && !position ? "menu" : undefined}
-        aria-label={position ? `Page ${n}, position ${position}` : `Page ${n}`}>
+        aria-label={position ? t("Page {page}, position {position}", { page: n, position }) : t("Page {page}", { page: n })}>
         <span className="thumb-frame" style={{ width: size.width, height: size.height, flexShrink: 0 }}>
           <canvas ref={canvasRef} style={{ opacity: ready ? 1 : 0 }} />
           {showSelection && selected && <span className="thumb-check"><Icon name="check" size={13} /></span>}
         </span>
-        {position && <span className="thumb-num">{position} · Page {n}</span>}
+        {position && <span className="thumb-num">{position} · {t("Page {page}", { page: n })}</span>}
       </button>
       {onToggleBookmark && <div className="thumb-caption">
         <label className="thumb-num" htmlFor={id} onClick={e => {
@@ -645,8 +647,8 @@ const Thumb = memo(function Thumb({
           }
         }}>{n}</label>
         <button type="button" className="thumb-bookmark" disabled={bookmarked === undefined}
-          aria-label={`Bookmark page ${n}`} aria-pressed={bookmarked ?? false}
-          title={bookmarked ? `Remove bookmark from page ${n}` : `Bookmark page ${n}`} onClick={() => onToggleBookmark(n)}>
+          aria-label={t("Bookmark page {page}", { page: n })} aria-pressed={bookmarked ?? false}
+          title={bookmarked ? t("Remove bookmark from page {page}", { page: n }) : t("Bookmark page {page}", { page: n })} onClick={() => onToggleBookmark(n)}>
           <Icon name="bookmark" size={15} />
         </button>
       </div>}

@@ -1,6 +1,6 @@
 // Odisigner PDF desktop shell: one window, PDFs (and Word documents, converted) opened from Explorer / "Open with",
 // files served over app://.
-const { app, BrowserWindow, protocol, net, ipcMain, dialog, shell, screen, session } = require("electron");
+const { app, BrowserWindow, Menu, protocol, net, ipcMain, dialog, shell, screen, session } = require("electron");
 const crypto = require("node:crypto");
 const path = require("node:path");
 const fs = require("node:fs");
@@ -12,6 +12,8 @@ if (!app.isPackaged && process.env.ODISIGNER_TEST_USER_DATA) {
   app.setPath("userData", profile);
   app.setPath("sessionData", profile);
 }
+const { getLocale, loadLocale, setLocale, t, message } = require("./locale.cjs");
+app.commandLine.appendSwitch("lang", loadLocale(app.getPath("userData")));
 if (process.platform === "win32") app.setAppUserModelId("io.github.pedrohenriquepdr.odisignerpdf");
 
 const { autoUpdater } = require("electron-updater");
@@ -24,7 +26,7 @@ const { csp } = require("./csp.cjs");
 const { WORD_FILE, openWord } = require("./convert.cjs");
 const { registerCertificateSigning } = require("./certificate-signing.cjs");
 const { registerPrinting } = require("./printing.cjs");
-const { MAX_DOCUMENT_BYTES, checkDiskPath, readRegular } = require("./document-files.cjs");
+const { MAX_DOCUMENT_BYTES, checkDiskPath, readRegular, documentFailureKey } = require("./document-files.cjs");
 
 // Automated tests drive a window that never appears, so a local run doesn't take over the screen or focus.
 const TEST_HIDDEN = !app.isPackaged && process.env.ODISIGNER_TEST_HIDDEN === "1";
@@ -62,6 +64,28 @@ const TITLEBAR = {
 
 const IS_MAC = process.platform === "darwin";
 const IS_LINUX = process.platform === "linux";
+
+// Keep Electron's platform-specific menu items and accelerators. Remember their original
+// labels so switching languages twice also restores the exact English menu.
+const originalMenuLabels = new WeakMap();
+function localizeMenu() {
+  const menu = Menu.getApplicationMenu();
+  if (!menu) return;
+  const name = app.getName();
+  const namedLabels = new Map([["About " + name, "About {app}"], ["Hide " + name, "Hide {app}"], ["Quit " + name, "Quit {app}"]]);
+  function translateItems(items) {
+    for (const item of items) {
+      if (!originalMenuLabels.has(item)) originalMenuLabels.set(item, item.label);
+      const label = originalMenuLabels.get(item);
+      const named = namedLabels.get(label);
+      if (named) item.label = t(named, { app: name });
+      else if (label && item.role !== "appmenu") item.label = t(label);
+      if (item.submenu) translateItems(item.submenu.items);
+    }
+  }
+  translateItems(menu.items);
+  Menu.setApplicationMenu(menu);
+}
 
 protocol.registerSchemesAsPrivileged([
   { scheme: "app", privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } },
@@ -109,7 +133,7 @@ async function sendFile(file) {
     const data = await readRegular(await fs.promises.realpath(file));
     if (!target.isDestroyed()) target.webContents.send("folio:open-file", { name: path.basename(file), data });
   } catch (err) {
-    dialog.showErrorBox("Couldn't open file", `${file}\n\n${err.userMessage ?? err.message}`);
+    dialog.showErrorBox(t("Couldn't open file"), `${file}\n\n${t(documentFailureKey(err))}`);
   }
 }
 
@@ -120,11 +144,16 @@ async function sendWordFile(file, target) {
   const original = path.basename(file);
   const token = crypto.randomUUID();
   send("folio:converting", { name: original, token });
-  try {
-    send("folio:open-file", { ...await openWord(file, (msg) => logConvert(`${file}: ${msg}`)), token });
-  } catch (error) {
+  const result = await convertWord(file);
+  if (result.error) send("folio:open-failed", { token, name: original, reason: result.error });
+  else send("folio:open-file", { ...result, token });
+}
+
+async function convertWord(file) {
+  try { return await openWord(file, msg => logConvert(`${file}: ${msg}`)); }
+  catch (error) {
     logConvert(`${file}: ${error?.stack || error}`);
-    send("folio:open-failed", { token, message: `Couldn't convert “${original}” to PDF. ${error?.userMessage ?? ""}`.trim() });
+    return { error: message(documentFailureKey(error)) };
   }
 }
 
@@ -153,7 +182,7 @@ function loadUpdatePreference() {
 }
 
 function saveUpdatePreference(enabled) {
-  if (typeof enabled !== "boolean") throw new Error("Invalid auto-update preference");
+  if (typeof enabled !== "boolean") throw new Error(t("Invalid auto-update preference"));
   const filename = path.join(app.getPath("userData"), "update-settings.json");
   fs.writeFileSync(filename + ".tmp", JSON.stringify({ enabled }));
   fs.renameSync(filename + ".tmp", filename);
@@ -172,7 +201,11 @@ function logUpdate(msg) {
 
 function setUpdateStatus(status) {
   updateStatus = status;
-  win?.webContents.send("folio:update-status-changed", status);
+  win?.webContents.send("folio:update-status-changed", currentUpdateStatus());
+}
+
+function currentUpdateStatus() {
+  return updateStatus.state === "error" ? { ...updateStatus, message: t(updateStatus.message) } : updateStatus;
 }
 
 async function checkForUpdates(manual = false) {
@@ -305,8 +338,8 @@ function createWindow() {
     if (contents !== cameraOwner || permission !== "media" || !details.isMainFrame
       || !trustedCameraOrigin(details.requestingUrl) || !details.mediaTypes?.length
       || details.mediaTypes.some(type => type !== "video")) return callback(false);
-    dialog.showMessageBox(win, { type: "question", title: "Use camera for signature?", message: "Allow Odisigner PDF to use your camera to capture a signature?",
-      detail: "Camera images are processed on this device. No microphone is requested.", buttons: ["Allow camera", "Cancel"], defaultId: 1, cancelId: 1 })
+    dialog.showMessageBox(win, { type: "question", title: t("Use camera for signature?"), message: t("Allow Odisigner PDF to use your camera to capture a signature?"),
+      detail: t("Camera images are processed on this device. No microphone is requested."), buttons: [t("Allow camera"), t("Cancel")], defaultId: 1, cancelId: 1 })
       .then(result => callback(result.response === 0)).catch(() => callback(false));
   });
 
@@ -371,12 +404,12 @@ function createWindow() {
   win.webContents.on("will-prevent-unload", (e) => {
     const choice = dialog.showMessageBoxSync(win, {
       type: "question",
-      buttons: ["Close without saving", "Cancel"],
+      buttons: [t("Close without saving"), t("Cancel")],
       defaultId: 1,
       cancelId: 1,
-      title: "Unsaved changes",
-      message: "One or more tabs have unsaved changes.",
-      detail: `Press ${IS_MAC ? "⌘S" : "Ctrl+S"} in each marked tab to save a copy before closing Odisigner PDF.`,
+      title: t("Unsaved changes"),
+      message: t("One or more tabs have unsaved changes."),
+      detail: t("Press {shortcut} in each marked tab to save a copy before closing Odisigner PDF.", { shortcut: IS_MAC ? "⌘S" : "Ctrl+S" }),
     });
     if (choice === 0) e.preventDefault();
   });
@@ -405,10 +438,10 @@ async function openLink(rawUrl) {
     const mail = url.protocol === "mailto:";
     const { response } = await dialog.showMessageBox(win, {
       type: "question",
-      title: "Open link?",
-      message: mail ? "Open this email link in your mail app?" : `Open ${url.host} in your browser?`,
+      title: t("Open link?"),
+      message: mail ? t("Open this email link in your mail app?") : t("Open {host} in your browser?", { host: url.host }),
       detail: shortUrl(url),
-      buttons: [mail ? "Open mail app" : "Open link", "Cancel"],
+      buttons: [mail ? t("Open mail app") : t("Open link"), t("Cancel")],
       defaultId: 0,
       cancelId: 1,
     }).finally(() => { askingAboutLink = false; });
@@ -423,10 +456,10 @@ async function confirmLocalAddress(url, addresses, signal) {
   const { response } = await dialog.showMessageBox(win, {
     signal, // closing the tab that asked dismisses the question, as if Cancel was chosen
     type: "warning",
-    title: "Open a local address?",
-    message: `Open ${url.host}?`,
-    detail: `Allow ${url.origin} to connect to the following resolved addresses?\n\n${addresses.join(", ")}\n\n${shortUrl(url)}`,
-    buttons: ["Open", "Cancel"],
+    title: t("Open a local address?"),
+    message: t("Open {host}?", { host: url.host }),
+    detail: [t("Allow {origin} to connect to the following resolved addresses?", { origin: url.origin }), addresses.join(", "), shortUrl(url)].join("\n\n"),
+    buttons: [t("Open"), t("Cancel")],
     defaultId: 1,
     cancelId: 1,
   });
@@ -442,7 +475,7 @@ function pdfNameFromResponse(url, disposition) {
 }
 
 // Desktop PDF downloads use the same pinned network policy as webpage capture.
-// Resolves to { name, data } or { error } (error text is shown to the user as-is), or to { cancelled: true }
+// Resolves to { name, data }, an error message descriptor, or { cancelled: true }
 // once `signal` aborts.
 async function downloadPdf(url, approvedLocal, signal) {
   const ses = session.fromPartition(`odisigner-pdf-download-${crypto.randomUUID()}`); // in-memory only
@@ -466,7 +499,7 @@ async function downloadPdf(url, approvedLocal, signal) {
     let timer;
     const alive = () => {
       clearTimeout(timer);
-      if (!done) timer = setTimeout(() => finish({ error: "The download timed out." }), 60_000);
+      if (!done) timer = setTimeout(() => finish({ error: message("The download timed out.") }), 60_000);
     };
     alive();
     request.on("redirect", alive);
@@ -477,23 +510,24 @@ async function downloadPdf(url, approvedLocal, signal) {
     // Track redirects ourselves: the final address usually carries the real file name.
     request.on("redirect", (_status, _method, redirectUrl) => {
       const next = new URL(redirectUrl, url);
-      if (++hops > 10) return finish({ error: "That link redirects too many times." });
-      if (next.protocol !== "http:" && next.protocol !== "https:") return finish({ error: "That link redirects somewhere Odisigner PDF can't open." });
+      if (++hops > 10) return finish({ error: message("That link redirects too many times.") });
+      if (next.protocol !== "http:" && next.protocol !== "https:") return finish({ error: message("That link redirects somewhere Odisigner PDF can't open.") });
       url = next;
       request.followRedirect();
     });
     request.on("error", () => finish({ error: guard.refusedLocal()
-      ? "That link leads to a local network address, so Odisigner PDF didn't follow it." : `Couldn't reach ${url.hostname}.` }));
+      ? message("That link leads to a local network address, so Odisigner PDF didn't follow it.") : message("Couldn't reach {host}.", { host: url.hostname }) }));
     request.on("response", (response) => {
       if (response.statusCode < 200 || response.statusCode >= 300) {
-        return finish({ error: `The server responded with ${response.statusCode}${response.statusMessage ? " " + response.statusMessage : ""}.` });
+        const status = [response.statusCode, response.statusMessage].filter(Boolean).join(" ");
+        return finish({ error: message("The server responded with {status}.", { status }) });
       }
       const header = (key) => [].concat(response.headers[key] ?? [])[0];
       // A webpage: stop downloading and let the caller render it to PDF instead.
       if (/\b(text\/html|application\/xhtml\+xml)\b/i.test(header("content-type") ?? "")) {
         return finish({ webpage: url.toString() });
       }
-      const tooBig = { error: "That PDF is larger than 300 MB." };
+      const tooBig = { error: message("That PDF is larger than 300 MB.") };
       if (Number(header("content-length")) > MAX_URL_PDF_BYTES) return finish(tooBig);
       const chunks = [];
       let size = 0;
@@ -504,7 +538,7 @@ async function downloadPdf(url, approvedLocal, signal) {
         if (/^\s*(<!doctype html|<html|<head|<body)/i.test(head.subarray(0, 512).toString("latin1"))) {
           finish({ webpage: url.toString() });
         } else {
-          finish({ error: "That link isn't a PDF or a webpage." });
+          finish({ error: message("That link isn't a PDF or a webpage.") });
         }
         return false;
       };
@@ -518,7 +552,7 @@ async function downloadPdf(url, approvedLocal, signal) {
           checkHeader(Buffer.concat(chunks, 1024));
         }
       });
-      response.on("error", () => finish({ error: "The download was interrupted." }));
+      response.on("error", () => finish({ error: message("The download was interrupted.") }));
       response.on("end", () => {
         if (done) return;
         const data = Buffer.concat(chunks);
@@ -570,6 +604,13 @@ if (!app.requestSingleInstanceLock()) {
       if (isTrustedSender(event)) listener(event, ...args);
     });
 
+    localizeMenu();
+    handle("folio:get-locale", getLocale);
+    handle("folio:set-locale", (_event, locale) => {
+      setLocale(locale);
+      localizeMenu();
+      if (updateStatus.state === "error") win?.webContents.send("folio:update-status-changed", currentUpdateStatus());
+    });
     ai.register(handle, (channel, payload) => win?.webContents.send(channel, payload), { confirmLocal: (url, addresses) => confirmLocalAddress(url, addresses) });
     registerPrinting(handle, () => win);
     registerCertificateSigning(handle, () => win);
@@ -582,20 +623,20 @@ if (!app.requestSingleInstanceLock()) {
     });
     // Word documents picked or dropped in Odisigner PDF (PDFs are read by the page itself).
     handle("folio:open-document", (_event, file) => {
-      if (typeof file !== "string" || !WORD_FILE.test(file) || !path.isAbsolute(file)) throw new Error("Not a Word document");
-      return openWord(file, (msg) => logConvert(`${file}: ${msg}`));
+      if (typeof file !== "string" || !WORD_FILE.test(file) || !path.isAbsolute(file)) return { error: message("Not a Word document") };
+      return convertWord(file);
     });
     // PDF links open directly; webpages are converted to a PDF first. An address on this computer or the local
     // network opens only once the user agrees (cancelling resolves to { cancelled: true }).
     // One link opens at a time. The page names its request so it can stop it (a closed tab, another document
     // opened instead): an abandoned link would otherwise keep every other one waiting until it timed out.
     let importing = null;
-    handle("folio:fetch-pdf", async (_event, rawUrl, id) => {
+    async function fetchPdf(rawUrl, id) {
       let url;
       try { url = new URL(typeof rawUrl === "string" && rawUrl.length <= 8192 ? rawUrl.trim() : ""); }
-      catch { return { error: "That isn't a valid web address." }; }
-      if (url.protocol !== "http:" && url.protocol !== "https:") return { error: "Only http:// and https:// links can be opened." };
-      if (importing) return { error: "Another link is still opening." };
+      catch { return { error: message("That isn't a valid web address.") }; }
+      if (url.protocol !== "http:" && url.protocol !== "https:") return { error: message("Only http:// and https:// links can be opened.") };
+      if (importing) return { error: message("Another link is still opening.") };
       const controller = new AbortController();
       const { signal } = controller;
       importing = { id: typeof id === "string" ? id : "", controller };
@@ -608,8 +649,13 @@ if (!app.requestSingleInstanceLock()) {
         if (!result.webpage) return result;
         return await captureWebpage(result.webpage, approved?.origin === new URL(result.webpage).origin ? approved : null, signal);
       } catch {
-        return signal.aborted ? { cancelled: true } : { error: `Couldn't open a verified connection to ${url.hostname}.` };
+        return signal.aborted ? { cancelled: true } : { error: message("Couldn't open a verified connection to {host}.", { host: url.hostname }) };
       } finally { importing = null; }
+    }
+    handle("folio:fetch-pdf", async (_event, url, id, detailedErrors) => {
+      const result = await fetchPdf(url, id);
+      if (result.error && detailedErrors !== true) return { error: t(result.error.key, result.error.values) };
+      return result;
     });
     handle("folio:cancel-fetch-pdf", (_event, id) => {
       if (importing?.id && importing.id === id) importing.controller.abort();
@@ -621,9 +667,10 @@ if (!app.requestSingleInstanceLock()) {
     handle("folio:open-download", () => shell.openExternal(RELEASES_PAGE));
     handle("folio:download-ocr-model", async (_event, code) => {
       const { downloadOcrModel } = await import("./ocr-download.mjs");
-      return downloadOcrModel(code, (url, options) => net.fetch(url, options));
+      try { return await downloadOcrModel(code, (url, options) => net.fetch(url, options)); }
+      catch (error) { throw new Error(t(error.message || "Language download failed.")); }
     });
-    handle("folio:update-state", () => updateStatus);
+    handle("folio:update-state", currentUpdateStatus);
     handle("folio:auto-update-setting", () => automaticUpdates);
     handle("folio:set-auto-update-setting", (_event, enabled) => saveUpdatePreference(enabled));
     on("folio:check-update", () => void checkForUpdates(true));

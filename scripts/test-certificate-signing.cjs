@@ -186,8 +186,10 @@ test("the registered handler cancels on a main-frame navigation while native app
     dialog: { showMessageBox: (_parent, options) => {
       promptSignal = options.signal;
       assert.equal(options.defaultId, 0);
-      assert.match(options.detail, /Test issuer/);
-      assert.match(options.detail, /[Pp]age 2/);
+      assert.equal(options.title, "Assinar com certificado");
+      assert.deepEqual(options.buttons, ["Cancelar", "Assinar cópia"]);
+      assert.match(options.detail, /Emissor: Test issuer/);
+      assert.match(options.detail, /Assinatura visível na página 2/);
       entered();
       return new Promise(resolve => { answer = resolve; });
     } },

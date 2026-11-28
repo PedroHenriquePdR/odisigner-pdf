@@ -3,7 +3,7 @@
 // real question, so it needs Claude Code installed and signed in; it's skipped otherwise. Run `npm run build` first.
 import assert from "node:assert/strict";
 import { electronPath } from "./electron-path.mjs";
-import { readerPage } from "./reader-page.mjs";
+import { englishTestProfile, readerPage } from "./reader-page.mjs";
 import { _electron as electron } from "playwright-core";
 import { mkdtempSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -14,6 +14,7 @@ const out = path.join(root, "docs", "screenshots");
 mkdirSync(out, { recursive: true });
 
 const env = { ...process.env, ODISIGNER_TEST_USER_DATA: mkdtempSync(path.join(tmpdir(), "odisigner-pdf-shots-")), ODISIGNER_TEST_HIDDEN: "1" };
+englishTestProfile(env.ODISIGNER_TEST_USER_DATA);
 delete env.ELECTRON_RUN_AS_NODE;
 const app = await electron.launch({ executablePath: electronPath(env), args: [root, "--mute-audio", "--force-device-scale-factor=2"], env, timeout: 60_000 });
 try {

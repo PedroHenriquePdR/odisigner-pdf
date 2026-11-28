@@ -1,3 +1,12 @@
+import { mkdirSync, writeFileSync } from "node:fs";
+import path from "node:path";
+
+// Existing regression scenarios exercise the selectable English UI in their private profiles.
+export function englishTestProfile(profile) {
+  mkdirSync(profile, { recursive: true });
+  writeFileSync(path.join(profile, "language.json"), JSON.stringify({ locale: "en-US" }));
+}
+
 // Locators follow the selected tab even when an action switches documents. Window operations
 // such as screenshots and reload still address the one Electron window.
 export function readerPage(window) {

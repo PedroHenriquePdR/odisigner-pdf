@@ -1,5 +1,5 @@
 // Recognized text, kept locally in the same IndexedDB as Recent and notes (recent.ts owns the database and its schema).
-import type { ScanLanguage } from "../../../scanLanguage";
+import { DEFAULT_SCAN_LANGUAGE, type ScanLanguage } from "../../../scanLanguage";
 import { OCR, ocrEpoch, tx } from "../../../recent";
 
 // One record per scanned page, keyed by the document's content id, so a scan is only read once.
@@ -11,14 +11,14 @@ export interface StoredOcrPage {
 
 // English keeps the original key so existing caches remain useful. Other ordered language
 // selections live below the same document prefix, so Remove from Recent deletes all of them.
-export const ocrLanguageKey = (languages: ScanLanguage[]) => [...new Set(languages)].join("+") || "eng";
+export const ocrLanguageKey = (languages: ScanLanguage[]) => [...new Set(languages)].join("+") || DEFAULT_SCAN_LANGUAGE;
 const prefix = (docId: string, languages: ScanLanguage[]) => {
   const key = ocrLanguageKey(languages);
   return key === "eng" ? `${docId}#` : `${docId}#${key}#`;
 };
 const ocrId = (docId: string, page: number, languages: ScanLanguage[]) => `${prefix(docId, languages)}${page}`;
 
-export async function getOcrPages(docId: string, languages: ScanLanguage[] = ["eng"]): Promise<Map<number, unknown[]>> {
+export async function getOcrPages(docId: string, languages: ScanLanguage[] = [DEFAULT_SCAN_LANGUAGE]): Promise<Map<number, unknown[]>> {
   const pages = new Map<number, unknown[]>();
   try {
     const start = prefix(docId, languages);
@@ -34,7 +34,7 @@ export async function getOcrPages(docId: string, languages: ScanLanguage[] = ["e
   return pages;
 }
 
-export async function saveOcrPage(docId: string, page: number, items: unknown[], epoch = ocrEpoch(docId), languages: ScanLanguage[] = ["eng"]) {
+export async function saveOcrPage(docId: string, page: number, items: unknown[], epoch = ocrEpoch(docId), languages: ScanLanguage[] = [DEFAULT_SCAN_LANGUAGE]) {
   try {
     if (epoch === null) return;
     await tx("readwrite", (s) => epoch === ocrEpoch(docId) ? s.put({ id: ocrId(docId, page, languages), items }) : s.get(ocrId(docId, page, languages)), OCR);

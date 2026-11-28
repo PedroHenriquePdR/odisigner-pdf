@@ -1,5 +1,6 @@
 {
   "baseUrl": "https://raw.githubusercontent.com/naptha/tessdata/806cd9adc8c6e8abc11c782db1818c990576bebc/4.0.0_best_int/",
+  "bundledLanguages": ["por", "eng"],
   "languages": {
     "afr": {"name": "Afrikaans", "nativeName": "", "bytes": 1834273, "sha256": "a2a9ec1631e4d1a80f89518bd60c680464d3b87afa1483178859c1af19fdc9df"},
     "sqi": {"name": "Albanian", "nativeName": "shqip", "bytes": 962962, "sha256": "a84023c64e1c0910f8fddc25d13f2dbe1157ce2f478abb48adc8013de9b108f1"},

@@ -26,20 +26,25 @@ interface CertificateStore {
 }
 
 // Present only in the Odisigner PDF desktop app (see electron/preload.cjs).
+type DesktopLocale = import("../electron/locale-format.mjs").Locale;
+type DesktopMessage = import("../electron/locale-format.mjs").MessageDescriptor;
 interface FolioDesktop {
+  getLocale(): Promise<DesktopLocale>;
+  setLocale(locale: DesktopLocale): Promise<void>;
   certificates: CertificateStore;
   getPrinters(): Promise<{ name: string; displayName: string; isDefault: boolean }[]>;
   printSheets(job: { images: string[]; paper: "Letter" | "A4" | "Legal"; landscape: boolean; dpi: 150 | 300 | 600;
     copies: number; printer: string; booklet: boolean }): Promise<{ ok: boolean; error?: string }>;
   /** `note` says where a converted Word document's PDF was saved. */
-  onOpenFile(callback: (name: string, data: Uint8Array, note?: string, token?: string) => void): () => void;
+  onOpenFile(callback: (name: string, data: Uint8Array, note?: DesktopMessage, token?: string) => void): () => void;
   onConverting(callback: (name: string, token: string) => void): () => void;
-  onOpenFailed(callback: (message: string, token: string) => void): () => void;
+  onOpenFailed(callback: (name: string, reason: DesktopMessage, token: string) => void): () => void;
   onTabCommand(callback: (command: "new" | "close" | "next" | "previous") => void): () => void;
-  openDocument(file: File): Promise<{ name: string; data: Uint8Array; note?: string }>;
+  openDocument(file: File): Promise<{ name: string; data: Uint8Array; note?: DesktopMessage } | { error: DesktopMessage }>;
   ready(): Promise<boolean>;
   /** Null when the user declines to open an address on their computer or local network, or the request is stopped. */
   fetchPdf(url: string, id: string): Promise<{ name: string; data: Uint8Array } | null>;
+  fetchPdf(url: string, id: string, detailedErrors: true): Promise<{ name: string; data: Uint8Array } | { error: import("./i18n").UiText } | null>;
   /** Stops the fetchPdf request that was started with this id (it then resolves to null). */
   cancelFetchPdf(id: string): Promise<boolean>;
   getAppInfo(): Promise<{ version: string; mode: "development" | "portable" | "installed" | "appimage" | "package"; location: string; platform: string;

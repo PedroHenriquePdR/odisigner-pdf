@@ -1,6 +1,7 @@
 // Tesseract's worker loads its core and language data by name. Ship them locally for offline reading.
 import { cpSync, mkdirSync, readdirSync, unlinkSync } from "node:fs";
 import { resolve } from "node:path";
+import catalog from "../electron/ocr-models.json" with { type: "json" };
 
 const root = resolve(import.meta.dirname, "..");
 const dest = resolve(root, "public/ocr");
@@ -14,8 +15,12 @@ for (const cpu of ["", "-simd", "-relaxedsimd"]) {
   copy(`tesseract.js-core/${name}`, name);
 }
 // Keep previously copied packs out of incremental builds. Other languages are installed on request.
+const bundled = catalog.bundledLanguages.map(code => `${code}.traineddata.gz`);
 for (const name of readdirSync(dest)) {
-  if (name.endsWith(".traineddata.gz") && name !== "eng.traineddata.gz") unlinkSync(resolve(dest, name));
+  if (name.endsWith(".traineddata.gz") && !bundled.includes(name)) unlinkSync(resolve(dest, name));
 }
-copy("@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz", "eng.traineddata.gz");
+for (const code of catalog.bundledLanguages) {
+  const name = `${code}.traineddata.gz`;
+  copy(`@tesseract.js-data/${code}/4.0.0_best_int/${name}`, name);
+}
 copy("tesseract.js-core/LICENSE", "LICENSE.txt");

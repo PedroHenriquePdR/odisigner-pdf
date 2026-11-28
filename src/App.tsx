@@ -14,10 +14,12 @@ import { contentKey, getRecent, MAX_RECENT_FILE_BYTES, onStoredDataCleared, remo
 import { readPdfBlob, readPdfResponse } from "./pdfInput";
 import { draftChanged, type DraftPage, type PageDraft } from "./organize";
 import { FIT_SCALES, readView, writeView, type ReadingView } from "./session";
+import { message, t, UiError, useLocale, type UiText } from "./i18n";
+import { viewerLocale } from "./viewerLocale";
 import { readSetting, writeSetting } from "./preferences";
 import { DocumentTabBar } from "./DocumentTabBar";
 import { trackTitlebar } from "./titlebar";
-import type { DocumentTabs, OpenSource } from "./documentTabs";
+import { wordConversionFailure, type DocumentTabs, type OpenSource } from "./documentTabs";
 import { SearchResults } from "./SearchResults";
 import { Icon, type IconName } from "./icons";
 import { Welcome } from "./Welcome";
@@ -28,7 +30,7 @@ import { NotesPanel } from "./NotesPanel";
 import { notesJson, notesMarkdown } from "./noteExport";
 import { copyText } from "./clipboard";
 import { imageRegions, trackPageImages } from "./nightImages";
-import { recognizeScannedPages } from "./pageOcr";
+import { recognizeScannedPages, type PageTextStatus } from "./pageOcr";
 import { scanLanguagesFrom } from "./scanLanguage";
 import { ImageMenu, ImageViewer, type ImageTarget } from "./ImageViewer";
 import { MoreMenu, type MoreItem } from "./MoreMenu";
@@ -59,7 +61,7 @@ import { LinkHistory, type HistoryState } from "./linkHistory";
 
 type Tool = "select" | "highlight" | "ink" | "freetext";
 
-const SAMPLE_NAME = "Odisigner PDF sample.pdf";
+const sampleName = () => t("Odisigner PDF sample.pdf");
 
 const TOOL_MODES: Record<Tool, number> = {
   select: AnnotationEditorType.NONE,
@@ -150,6 +152,7 @@ function saveBlob(blob: Blob, name: string) {
 }
 
 export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs; tabKey: number; upgradeNotes: Release[] }) {
+  useLocale();
   const headerRef = useRef<HTMLElement>(null);
   const active = useSyncExternalStore(tabs.subscribe, () => tabs.active === tabKey);
   const multipleTabs = useSyncExternalStore(tabs.subscribe, () => tabs.all.length > 1);
@@ -160,7 +163,7 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
   const linkRef = useRef<PDFLinkService | null>(null);
   const navigationRef = useRef<LinkHistory | null>(null);
   const [navigation, setNavigation] = useState<HistoryState>({ back: false, forward: false });
-  const [backHint, setBackHint] = useState<string | null>(null);
+  const [backHint, setBackHint] = useState<UiText | null>(null);
   const backHintButton = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (!backHint) return;
@@ -201,7 +204,7 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
   const [doc, setDoc] = useState<OpenDoc | null>(null);
   const [loading, setLoading] = useState(false);
   const [page, setPage] = useState(1);
-  const [textStatus, setTextStatus] = useState<string | null>(null);
+  const [textStatus, setTextStatus] = useState<PageTextStatus | null>(null);
   const [scanLanguages, setScanLanguages] = useState(() => scanLanguagesFrom(readSetting("odisigner-pdf:scan-language")));
   const [pageInput, setPageInput] = useState("1");
   const [numPages, setNumPages] = useState(0);
@@ -253,8 +256,8 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
   const [linkDraft, setLinkDraft] = useState("");
   const openUrlDialog = (link = "") => { setLinkDraft(link); setDialog("url"); };
   const [pending, setPending] = useState<Pending | null>(null);
-  const [toast, setToast] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [toast, setToast] = useState<UiText | null>(null);
+  const [error, setError] = useState<UiText | null>(null);
   const [updateVersion, setUpdateVersion] = useState<string | null>(null);
   const [signing, setSigning] = useState(false);
   const [signatureTargets, setSignatureTargets] = useState<SignatureTarget[]>([]);
@@ -300,7 +303,7 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
   useEffect(() => { window.dispatchEvent(new Event("folio:tab-visibility")); }, [active]);
 
   const toastTimer = useRef(0);
-  const flash = useCallback((msg: string, ms = 2200) => {
+  const flash = useCallback((msg: UiText, ms = 2200) => {
     setToast(msg);
     window.clearTimeout(toastTimer.current);
     toastTimer.current = window.setTimeout(() => setToast(null), ms);
@@ -313,7 +316,9 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
     const linkService = new PDFLinkService({ eventBus, externalLinkTarget: LinkTarget.BLANK });
     const findController = new PDFFindController({ eventBus, linkService });
     findRef.current = findController;
+    const language = viewerLocale(container);
     const viewer = new PDFViewer({
+      l10n: language.l10n,
       container,
       viewer: innerRef.current!,
       eventBus,
@@ -332,7 +337,7 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
     const history = new LinkHistory(viewer, (state, followed) => {
       setNavigation(state);
       if (followed && tabs.active === tabKey && tabs.takeLinkHint()) {
-        setBackHint(followed.from === followed.to ? "Back to previous spot" : `Back to page ${followed.from}`);
+        setBackHint(followed.from === followed.to ? "Back to previous spot" : message("Back to page {page}", { page: followed.from }));
       } else setBackHint(null);
     });
     linkService.setHistory(history);
@@ -401,7 +406,7 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
       });
     };
     container.addEventListener("wheel", onWheel, { passive: false });
-    return () => { stopTextClickAway(); stopDrawingPointer(); container.removeEventListener("wheel", onWheel); };
+    return () => { language.dispose(); stopTextClickAway(); stopDrawingPointer(); container.removeEventListener("wheel", onWheel); };
   }, [tabs, tabKey]);
 
   useEffect(() => {
@@ -559,14 +564,16 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
           setPending({ name, data, error: e.code === 2 ? "Incorrect password. Try again." : undefined });
         } else {
           tabs.failed(tabKey);
-          setError(`Couldn't open “${name}”. ${e?.message ?? "The file may be damaged."}`);
+          const reason = !data.byteLength ? "The file is empty."
+            : e?.name === "InvalidPDFException" ? "The PDF is damaged or invalid." : e?.message ?? "The file may be damaged.";
+          setError(message("Couldn't open “{name}”. {reason}", { name, reason: message(reason) }));
         }
       } finally {
         if (unattached) void unattached.loadingTask.destroy().catch(() => {});
         if (!signal.aborted) setLoading(false);
       }
     },
-    [beginOpen, tabs, tabKey],
+    [beginOpen, tabs, tabKey, scanLanguages],
   );
 
   const openBlob = useCallback(async (name: string, blob: Blob) => {
@@ -580,7 +587,7 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
       if (!signal.aborted) {
         setLoading(false);
         tabs.failed(tabKey);
-        setError(`Couldn't open “${name}”. ${(error as Error).message}`);
+        setError(message("Couldn't open “{name}”. {reason}", { name, reason: message((error as Error).message) }));
         return false;
       }
     }
@@ -591,7 +598,7 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
     tabs.open(Array.from(files, (file): OpenSource => {
       if (window.folioDesktop && /\.docx?$/i.test(file.name)) return { kind: "word", name: file.name, file };
       if (file.type && file.type !== "application/pdf" && !/\.pdf$/i.test(file.name))
-        return { kind: "error", name: file.name, message: `“${file.name}” isn't a PDF.` };
+        return { kind: "error", name: file.name, message: message("“{name}” isn't a PDF.", { name: file.name }) };
       return { kind: "blob", name: file.name, blob: file };
     }));
   }, [tabs]);
@@ -611,7 +618,7 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
       const host = new URL(url).hostname;
       setLoading(true);
       setError(null);
-      setToast(`Opening ${host}…`);
+      setToast(message("Opening {host}…", { host }));
       try {
         let file: { name: string; data: Uint8Array } | null;
         if (window.folioDesktop) {
@@ -621,7 +628,11 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
           const request = crypto.randomUUID();
           const stop = () => { void desktop.cancelFetchPdf(request).catch(() => {}); };
           signal.addEventListener("abort", stop, { once: true });
-          try { file = await desktop.fetchPdf(url, request); }
+          try {
+            const result = await desktop.fetchPdf(url, request, true);
+            if (result && "error" in result) throw new UiError(result.error);
+            file = result;
+          }
           finally { signal.removeEventListener("abort", stop); }
         } else {
           // The browser edition can only read links whose server allows cross-origin requests.
@@ -629,7 +640,7 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
           const slow = new AbortController();
           const answering = window.setTimeout(() => slow.abort(), 60_000);
           const res = await fetch(url, { signal: AbortSignal.any([signal, slow.signal]) }).catch(() => {
-            throw new Error(`Couldn't download from ${host}. The site may not allow it.`);
+            throw new UiError(message("Couldn't download from {host}. The site may not allow it.", { host }));
           }).finally(() => window.clearTimeout(answering));
           const data = await readPdfResponse(res, signal, undefined, 60_000);
           const rawName = new URL(res.url || url).pathname.split("/").filter(Boolean).pop() || host;
@@ -646,7 +657,8 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
         setToast(null);
         setLoading(false);
         tabs.failed(tabKey);
-        setError(`Couldn't open that link. ${e?.message ?? ""}`.trim());
+        const reason = e instanceof UiError ? e.text : e?.message && message(e.message);
+        setError(reason ? message("Couldn't open that link. {reason}", { reason }) : "Couldn't open that link.");
       }
     },
     [beginOpen, openBytes, tabs, tabKey],
@@ -657,7 +669,7 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
     try {
       const res = await fetch(`${import.meta.env.BASE_URL}sample.pdf`, { signal });
       const data = await readPdfResponse(res, signal);
-      if (!signal.aborted) await openBytes(SAMPLE_NAME, data, undefined, signal);
+      if (!signal.aborted) await openBytes(sampleName(), data, undefined, signal);
     } catch {
       if (!signal.aborted) { setLoading(false); tabs.failed(tabKey); setError("Couldn't open the sample document."); }
     }
@@ -973,7 +985,7 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
     }
   };
 
-  const copyName = organized && doc ? doc.name.replace(/\.pdf$/i, "") + " (organized).pdf" : doc?.name ?? "document.pdf";
+  const copyName = organized && doc ? t("{name} (organized).pdf", { name: doc.name.replace(/\.pdf$/i, "") }) : doc?.name ?? t("document.pdf");
   // Where the reader's page ended up in the organized copy; the first page if it was deleted.
   const organizedPage = (n: number) => organized ? Math.max(1, organized.findIndex(p => p.page === n) + 1) : n;
   const saveBytes = (bytes: Uint8Array) => {
@@ -988,7 +1000,7 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
       const copy = await currentBytes(source, pages.map(page => ({ page })));
       if (docRef.current !== source) return;
       if (!copy) { flash("Another export is in progress. Try again in a moment."); return; }
-      saveBlob(pdfBlob(copy.bytes), source.name.replace(/\.pdf$/i, "") + " (selected pages).pdf");
+      saveBlob(pdfBlob(copy.bytes), t("{name} (selected pages).pdf", { name: source.name.replace(/\.pdf$/i, "") }));
     } catch {
       if (docRef.current === source) flash("Couldn't export the selected pages.");
     }
@@ -1024,7 +1036,7 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
       if (!copy || docRef.current !== doc) return;
       const withText = await copyWithText(ocr, copy.bytes, organized?.map(p => p.page));
       if (docRef.current !== doc) return;
-      const name = doc.sourceId ? copyName.replace(/\.pdf$/i, "") + " (edited).pdf" : copyName;
+      const name = doc.sourceId ? t("{name} (edited).pdf", { name: copyName.replace(/\.pdf$/i, "") }) : copyName;
       const blob = pdfBlob(withText.bytes);
       saveBlob(blob, /\.pdf$/i.test(name) ? name : name + ".pdf");
       if (editRevision.current === revision) setDirty(false);
@@ -1041,18 +1053,19 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
       }
       if (docRef.current !== doc) return;
       setError(null);
+      const copyStatus = savedMessage({ markup: copy.annotated, ...withText });
       if (doc.sourceId) {
         await openBytes(name, withText.bytes, undefined, beginOpen(), organizedPage(pageRef.current), undefined, doc, organized);
       } else if (organized) {
         setPageDraft(draft => draft?.pages === organized ? { ...draft, copy: withText.bytes } : draft);
-        flash(withText.problem ? savedMessage({ markup: copy.annotated, ...withText }) : "Downloading organized copy", withText.problem ? 6000 : undefined);
+        flash(withText.problem ? copyStatus : "Downloading organized copy", withText.problem ? 6000 : undefined);
       } else {
-        flash(savedMessage({ markup: copy.annotated, ...withText }), withText.problem ? 6000 : undefined);
+        flash(copyStatus, withText.problem ? 6000 : undefined);
       }
       if (historyMessage) {
-        flash(historyMessage + (withText.problem ? ` ${savedMessage({ markup: copy.annotated, ...withText })}` : ""), 6000);
+        flash(withText.problem ? message("{history} {details}", { history: message(historyMessage), details: copyStatus }) : historyMessage, 6000);
       } else if (doc.sourceId && withText.problem) {
-        flash(savedMessage({ markup: copy.annotated, ...withText }), 6000);
+        flash(copyStatus, 6000);
       }
     } catch {
       if (docRef.current === doc) {
@@ -1118,23 +1131,25 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
           break;
         case "word": {
           const signal = beginOpen();
-          setLoading(true); setError(null); setToast(`Converting ${source.name} to PDF…`);
+          setLoading(true); setError(null); setToast(message("Converting {name} to PDF…", { name: source.name }));
           try {
             const file = await window.folioDesktop!.openDocument(source.file);
             if (signal.aborted) return;
+            if ("error" in file) throw new UiError(file.error);
             setToast(null);
             await openBytes(file.name, new Uint8Array(file.data), undefined, signal);
             if (file.note && docRef.current?.name === file.name) flash(file.note);
           } catch (error) {
             if (signal.aborted) return;
             setToast(null); setLoading(false); tabs.failed(tabKey);
-            setError(`Couldn't convert “${source.name}” to PDF. ${(error as Error).message}`);
+            const reason = error instanceof UiError ? error.text : message((error as Error).message);
+            setError(wordConversionFailure(source.name, reason));
           }
           break;
         }
         case "sample": await openSample(); break;
         case "url": await openUrl(source.url); break;
-        case "converting": setLoading(true); setToast(`Converting ${source.name} to PDF…`); break;
+        case "converting": setLoading(true); setToast(message("Converting {name} to PDF…", { name: source.name })); break;
         case "error": setLoading(false); setToast(null); setError(source.message); tabs.failed(tabKey); break;
       }
     };
@@ -1409,16 +1424,16 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
     >
       <header className="topbar" ref={headerRef}>
         <div className="topbar-left">
-          <button className="brand" onClick={doc ? () => tabs.library() : undefined} title={doc ? "Back to library" : "Odisigner PDF"}>
+          <button className="brand" onClick={doc ? () => tabs.library() : undefined} title={doc ? t("Back to library") : "Odisigner PDF"}>
             <span className="brand-mark" />
             <span className="brand-name">Odisigner PDF</span>
           </button>
           {doc && (
             <>
-              <IconButton icon="sidebar" label={keys("Toggle sidebar (Ctrl+\\)")} active={sidebar} onClick={() => setSidebar(!sidebar)} />
+              <IconButton icon="sidebar" label={keys(t("Toggle sidebar (Ctrl+\\)"))} active={sidebar} onClick={() => setSidebar(!sidebar)} />
               {!multipleTabs && <div className="doc-title" title={doc.name}>
                 <span>{doc.name}</span>
-                {unsaved && <span className="dirty-dot" role="img" aria-label="Unsaved changes" title="Unsaved changes" />}
+                {unsaved && <span className="dirty-dot" role="img" aria-label={t("Unsaved changes")} title={t("Unsaved changes")} />}
               </div>}
             </>
           )}
@@ -1426,35 +1441,35 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
 
         <div className="topbar-center">
           {doc && (
-            <div className="segmented" role="toolbar" aria-label="Tools">
-              {TOOLS.map((t) => (
+            <div className="segmented" role="toolbar" aria-label={t("Tools")}>
+              {TOOLS.map((item) => (
                 <button
-                  key={t.id}
-                  className={!contentEditing && tool === t.id ? "on" : ""}
-                  aria-label={t.label}
-                  aria-pressed={!contentEditing && tool === t.id}
-                  onClick={() => chooseTool(t.id)}
-                  title={`${t.id === "highlight" ? "Automatically highlight selected text" : t.label} (${t.key})`}
+                  key={item.id}
+                  className={!contentEditing && tool === item.id ? "on" : ""}
+                  aria-label={t(item.label)}
+                  aria-pressed={!contentEditing && tool === item.id}
+                  onClick={() => chooseTool(item.id)}
+                  title={`${item.id === "highlight" ? t("Automatically highlight selected text") : t(item.label)} (${item.key})`}
                 >
-                  <Icon name={t.icon} size={16} />
-                  <span>{t.label}</span>
+                  <Icon name={item.icon} size={16} />
+                  <span>{t(item.label)}</span>
                 </button>
               ))}
-              <button onClick={startSigning} aria-label="Sign" title="Add a signature"><Icon name="signature" size={16} /><span>Sign</span></button>
+              <button onClick={startSigning} aria-label={t("Sign")} title={t("Add a signature")}><Icon name="signature" size={16} /><span>{t("Sign")}</span></button>
               <button className={contentEditing ? "on edit-mode-toggle" : "edit-mode-toggle"} aria-pressed={contentEditing}
-                aria-label={contentEditing ? "Exit edit mode" : "Edit mode"} title={contentEditing ? "Exit edit mode" : "Edit existing text and images"}
+                aria-label={contentEditing ? t("Exit edit mode") : t("Edit mode")} title={contentEditing ? t("Exit edit mode") : t("Edit existing text and images")}
                 onClick={() => contentEditing ? leaveEditMode() : chooseTool("select", true)}>
-                <Icon name={contentEditing ? "check" : "edit"} size={16} /><span>{contentEditing ? "Exit edit mode" : "Edit mode"}</span>
+                <Icon name={contentEditing ? "check" : "edit"} size={16} /><span>{contentEditing ? t("Exit edit mode") : t("Edit mode")}</span>
               </button>
               {contentEditing && <>
-                <button data-insert-image="" aria-label="Insert image" title={keys("Insert a PNG or JPEG, or paste with Ctrl+V")}
-                  onClick={() => imageFile.current?.click()}><Icon name="camera" size={16} /><span>Insert image</span></button>
-                <input hidden ref={imageFile} type="file" accept="image/png,image/jpeg" aria-label="Image to insert" onChange={event => {
+                <button data-insert-image="" aria-label={t("Insert image")} title={keys(t("Insert a PNG or JPEG, or paste with Ctrl+V"))}
+                  onClick={() => imageFile.current?.click()}><Icon name="camera" size={16} /><span>{t("Insert image")}</span></button>
+                <input hidden ref={imageFile} type="file" accept="image/png,image/jpeg" aria-label={t("Image to insert")} onChange={event => {
                   const file = event.target.files?.[0]; event.target.value = "";
                   if (file) void insertImage(file);
                 }} />
               </>}
-              {(doc.sourceId || editorDirty) && <button aria-label="Save copy" title="Save edited copy" onClick={download}><Icon name="download" size={16} /><span>Save copy</span></button>}
+              {(doc.sourceId || editorDirty) && <button aria-label={t("Save copy")} title={t("Save edited copy")} onClick={download}><Icon name="download" size={16} /><span>{t("Save copy")}</span></button>}
             </div>
           )}
         </div>
@@ -1462,35 +1477,35 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
         <div className="topbar-right">
           {doc && (
             <>
-              <IconButton icon="sparkle" label="Ask AI" active={aiOpen} onClick={() => { setHistoryOpen(false); setAiOpen(!aiOpen); }} />
-              <IconButton icon="search" label={keys("Search (Ctrl+F)")} active={searchOpen} onClick={() => (searchOpen ? closeSearch() : setSearchOpen(true))} />
+              <IconButton icon="sparkle" label={t("Ask AI")} active={aiOpen} onClick={() => { setHistoryOpen(false); setAiOpen(!aiOpen); }} />
+              <IconButton icon="search" label={keys(t("Search (Ctrl+F)"))} active={searchOpen} onClick={() => (searchOpen ? closeSearch() : setSearchOpen(true))} />
             </>
           )}
           <MoreMenu
             items={[
               ...(doc
                 ? ([
-                    ...(navigation.back ? [{ kind: "action", icon: "chevronLeft", label: "Back", shortcut: keys("Alt+←"), onSelect: () => navigationRef.current?.back() }] : []),
-                    ...(navigation.forward ? [{ kind: "action", icon: "chevronRight", label: "Forward", shortcut: keys("Alt+→"), onSelect: () => navigationRef.current?.forward() }] : []),
+                    ...(navigation.back ? [{ kind: "action", icon: "chevronLeft", label: t("Back"), shortcut: keys("Alt+←"), onSelect: () => navigationRef.current?.back() }] : []),
+                    ...(navigation.forward ? [{ kind: "action", icon: "chevronRight", label: t("Forward"), shortcut: keys("Alt+→"), onSelect: () => navigationRef.current?.forward() }] : []),
                     ...(navigation.back || navigation.forward ? [{ kind: "divider" }] : []),
-                    { kind: "action", icon: "plus", label: "New tab", shortcut: keys("Ctrl T"), onSelect: () => tabs.library() },
-                    { kind: "action", icon: "close", label: "Close document", shortcut: keys("Ctrl W"), onSelect: () => void tabs.close(tabKey) },
+                    { kind: "action", icon: "plus", label: t("New tab"), shortcut: keys("Ctrl T"), onSelect: () => tabs.library() },
+                    { kind: "action", icon: "close", label: t("Close document"), shortcut: keys("Ctrl W"), onSelect: () => void tabs.close(tabKey) },
                     { kind: "divider" },
-                    { kind: "action", icon: "download", label: "Save a copy", shortcut: keys("Ctrl S"), onSelect: download },
-                    ...(window.folioDesktop?.certificates ? [{ kind: "action", icon: "signature", label: "Sign with a certificate",
+                    { kind: "action", icon: "download", label: t("Save a copy"), shortcut: keys("Ctrl S"), onSelect: download },
+                    ...(window.folioDesktop?.certificates ? [{ kind: "action", icon: "signature", label: t("Sign with a certificate"),
                       onSelect: () => setDialog("certificate") }] : []),
-                    { kind: "action", icon: "history", label: "Version history", onSelect: () => { setAiOpen(false); setHistoryOpen(true); } },
-                    { kind: "action", icon: "print", label: "Print", shortcut: keys("Ctrl P"), onSelect: print },
-                    { kind: "action", icon: "info", label: "Document info", onSelect: () => setDialog("info") },
-                    { kind: "action", icon: "search", label: "Recognize text", onSelect: () => pageOcrRef.current?.retry() },
+                    { kind: "action", icon: "history", label: t("Version history"), onSelect: () => { setAiOpen(false); setHistoryOpen(true); } },
+                    { kind: "action", icon: "print", label: t("Print"), shortcut: keys("Ctrl P"), onSelect: print },
+                    { kind: "action", icon: "info", label: t("Document info"), onSelect: () => setDialog("info") },
+                    { kind: "action", icon: "search", label: t("Recognize text"), onSelect: () => pageOcrRef.current?.retry() },
                     { kind: "divider" },
-                    { kind: "toggle", icon: "moon", label: "PDF dark mode", checked: night, onSelect: () => setNightTo(!night) },
-                    { kind: "action", icon: "expand", label: "Focus mode", shortcut: "F", onSelect: toggleFocus },
+                    { kind: "toggle", icon: "moon", label: t("PDF dark mode"), checked: night, onSelect: () => setNightTo(!night) },
+                    { kind: "action", icon: "expand", label: t("Focus mode"), shortcut: "F", onSelect: toggleFocus },
                   ] as MoreItem[])
                 : []),
-              { kind: "action", icon: "settings", label: "Settings", shortcut: keys("Ctrl ,"), onSelect: () => setDialog("settings") },
-              { kind: "action", icon: "keyboard", label: "Keyboard shortcuts", shortcut: "?", onSelect: () => setDialog("shortcuts") },
-              { kind: "action", icon: "info", label: "About Odisigner PDF", onSelect: () => setDialog("about") },
+              { kind: "action", icon: "settings", label: t("Settings"), shortcut: keys("Ctrl ,"), onSelect: () => setDialog("settings") },
+              { kind: "action", icon: "keyboard", label: t("Keyboard shortcuts"), shortcut: "?", onSelect: () => setDialog("shortcuts") },
+              { kind: "action", icon: "info", label: t("About Odisigner PDF"), onSelect: () => setDialog("about") },
             ]}
           />
         </div>
@@ -1550,7 +1565,7 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
               if (!copy || docRef.current !== doc) throw new Error("The document changed. Try again.");
               return copy.bytes;
             }} apply={async (bytes, change) => docRef.current === doc && !!await openBytes(doc.name, bytes, undefined, opening.current!.signal, undefined, { doc, change })} />}
-          {doc && <div className="page-text-status" role="status">{textStatus}{textStatus?.startsWith("Text unavailable") && <button onClick={() => pageOcrRef.current?.retry()}>Try again</button>}</div>}
+          {doc && <div className="page-text-status" role="status">{textStatus?.text()}{textStatus?.retry && <button onClick={() => pageOcrRef.current?.retry()}>{t("Try again")}</button>}</div>}
 
           {doc && searchOpen && (
             <>
@@ -1560,45 +1575,45 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
           )}
 
           {doc && !contentEditing && PALETTE[tool] && (
-            <div className="color-pill" role="toolbar" aria-label="Annotation options">
+            <div className="color-pill" role="toolbar" aria-label={t("Annotation options")}>
               {tool === "ink" && (
-                <select className="draw-tool" aria-label="Drawing tool" value={drawTool}
+                <select className="draw-tool" aria-label={t("Drawing tool")} value={drawTool}
                   onChange={e => setDrawTool(e.target.value as typeof drawTool)}>
-                  {["Pen", "Rectangle", "Oval", "Arrow"].map(name => <option key={name}>{name}</option>)}
+                  {["Pen", "Rectangle", "Oval", "Arrow"].map(name => <option key={name} value={name}>{t(name)}</option>)}
                 </select>
               )}
               {tool === "ink" && drawTool === "Pen" && (
-                <select className="draw-tool" aria-label="Pen width" title="Pen width" defaultValue={markupRef.current?.penWidth ?? 1}
+                <select className="draw-tool" aria-label={t("Pen width")} title={t("Pen width")} defaultValue={markupRef.current?.penWidth ?? 1}
                   onChange={e => markupRef.current?.setPenWidth(Number(e.target.value))}>
-                  <option value={1}>Thin</option>
-                  <option value={3}>Medium</option>
-                  <option value={6}>Thick</option>
+                  <option value={1}>{t("Thin")}</option>
+                  <option value={3}>{t("Medium")}</option>
+                  <option value={6}>{t("Thick")}</option>
                 </select>
               )}
-              <div className="color-options" role="radiogroup" aria-label="Color">
+              <div className="color-options" role="radiogroup" aria-label={t("Color")}>
                 {PALETTE[tool]!.map((c) => (
                   <button
                     key={c.hex}
                     className={colors[tool] === c.hex ? "on" : ""}
                     style={{ "--swatch": c.hex } as React.CSSProperties}
                     onClick={() => chooseColor(c.hex)}
-                    title={c.name}
+                    title={t(c.name)}
                     role="radio"
                     aria-checked={colors[tool] === c.hex}
                   />
                 ))}
               </div>
               <span className="divider" />
-              <button className="pill-btn" onClick={() => busRef.current!.dispatch("editingaction", { source: null, name: "undo" })} title={keys("Undo (Ctrl+Z)")}>
+              <button className="pill-btn" onClick={() => busRef.current!.dispatch("editingaction", { source: null, name: "undo" })} title={keys(t("Undo (Ctrl+Z)"))}>
                 <Icon name="undo" size={16} />
               </button>
-              <button className="pill-done" onClick={() => chooseTool("select")}>Done</button>
+              <button className="pill-done" onClick={() => chooseTool("select")}>{t("Done")}</button>
             </div>
           )}
 
           {doc && (
-            <div className="pill" role="toolbar" aria-label="Navigation">
-              <button className="pill-btn" onClick={() => goTo(page - 1)} disabled={page <= 1} title="Previous page">
+            <div className="pill" role="toolbar" aria-label={t("Navigation")}>
+              <button className="pill-btn" onClick={() => goTo(page - 1)} disabled={page <= 1} title={t("Previous page")}>
                 <Icon name="chevronUp" size={17} />
               </button>
               <form
@@ -1617,23 +1632,23 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
                   onFocus={(e) => e.target.select()}
                   onBlur={() => setPageInput(String(pageRef.current))}
                   style={{ width: `calc(${Math.max(2, String(numPages).length)}ch + 22px)` }}
-                  aria-label="Page number"
+                  aria-label={t("Page number")}
                 />
-                <span className="page-total">of {numPages}</span>
+                <span className="page-total">{t("of {count}", { count: numPages })}</span>
               </form>
-              <button className="pill-btn" onClick={() => goTo(page + 1)} disabled={page >= numPages} title="Next page">
+              <button className="pill-btn" onClick={() => goTo(page + 1)} disabled={page >= numPages} title={t("Next page")}>
                 <Icon name="chevronDown" size={17} />
               </button>
               <span className="divider" />
-              <button className="pill-btn" onClick={() => zoom(-1)} title={keys("Zoom out (Ctrl −)")}>
+              <button className="pill-btn" onClick={() => zoom(-1)} title={keys(t("Zoom out (Ctrl −)"))}>
                 <Icon name="minus" size={17} />
               </button>
               <ZoomMenu scale={scale} onPick={setScaleValue} spread={spread} onToggleSpread={toggleSpread} />
-              <button className="pill-btn" onClick={() => zoom(1)} title={keys("Zoom in (Ctrl +)")}>
+              <button className="pill-btn" onClick={() => zoom(1)} title={keys(t("Zoom in (Ctrl +)"))}>
                 <Icon name="plus" size={17} />
               </button>
               <span className="divider wide-only" />
-              <button className="pill-btn wide-only" onClick={rotate} title="Rotate (R)">
+              <button className="pill-btn wide-only" onClick={rotate} title={t("Rotate (R)")}>
                 <Icon name="rotate" size={17} />
               </button>
             </div>
@@ -1692,8 +1707,8 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
           )}
 
           {focus && (
-            <button className="exit-focus" onClick={toggleFocus} title="Exit focus mode">
-              <kbd>Esc</kbd> to exit focus mode
+            <button className="exit-focus" onClick={toggleFocus} title={t("Exit focus mode")}>
+              <kbd>Esc</kbd> {t("to exit focus mode")}
             </button>
           )}
         </main>
@@ -1722,7 +1737,7 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
       </div>
 
       {!doc && <Welcome active={active} onPick={pickFile} onOpenUrl={() => openUrlDialog()} onOpenRecent={file => tabs.open([{ kind: "blob", name: file.name, blob: file.data, recentId: file.id }])}
-        onSample={() => tabs.open([{ kind: "sample", name: SAMPLE_NAME }])} loading={loading} />}
+        onSample={() => tabs.open([{ kind: "sample", name: sampleName() }])} loading={loading} />}
 
       {loading && doc && <div className="loading-bar" />}
 
@@ -1731,7 +1746,7 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
         <div className="drop-overlay">
           <div className="drop-card">
             <Icon name="upload" size={30} />
-            <p>Drop a PDF or link to open</p>
+            <p>{t("Drop a PDF or link to open")}</p>
           </div>
         </div>
       )}
@@ -1747,8 +1762,8 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
       {dialog === "certificate" && doc && active && window.folioDesktop?.certificates &&
         <CertificateSigningDialog key={doc.pdf.loadingTask.docId} store={window.folioDesktop.certificates} name={doc.name}
           pdf={doc.pdf} currentPage={page}
-          blocked={doc.password ? "This PDF is encrypted. Open an unencrypted copy to sign it."
-            : doc.sourceId && !doc.edits?.original ? "Reopen the original PDF to sign it, or save and reopen your edited copy." : undefined}
+          blocked={doc.password ? t("This PDF is encrypted. Open an unencrypted copy to sign it.")
+            : doc.sourceId && !doc.edits?.original ? t("Reopen the original PDF to sign it, or save and reopen your edited copy.") : undefined}
           structuralEdits={!!(doc.sourceId || organized || editorDirty || imageDraft)}
           originalBytes={async () => doc.edits?.original ? new Uint8Array(await doc.edits.original.arrayBuffer()) : doc.pdf.getData()}
           pendingEdits={async () => {
@@ -1757,7 +1772,7 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
           }}
           snapshot={original => currentBytes(doc, [], original)}
           onSigned={bytes => {
-            saveBlob(pdfBlob(bytes), doc.name.replace(/\.pdf$/i, "") + " (signed).pdf");
+            saveBlob(pdfBlob(bytes), t("{name} (signed).pdf", { name: doc.name.replace(/\.pdf$/i, "") }));
             flash("Signed copy ready");
             setDialog(null);
           }} onClose={() => setDialog(null)} />}
@@ -1787,29 +1802,27 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
       {doc && signing && <SignatureDialog key={doc.id + ":" + page} pdf={doc.pdf} pageNumber={page} targets={signatureTargets}
         onClose={() => setSigning(false)} onApprove={async (signature, rect) => {
           await placeSignature(viewerRef.current!, doc.pdf, page, signature, rect);
-          markDirty(); setSignatureDismissed(true); flash(keys("Signature added. Ctrl+Z to undo; Save copy to export."));
+          markDirty(); setSignatureDismissed(true); flash(message("Signature added. {shortcut} to undo; Save copy to export.", { shortcut: keys("Ctrl+Z") }));
         }} />}
       {doc && !contentEditing && !signing && signatureTargets.length > 0 && !signatureDismissed && <div className="signature-suggestion" role="status">
-        <span>{signatureTargets[0].kind === "field" ? "Signature field detected" : "Possible signature area"} on page {page}</span>
-        <button className="btn primary" onClick={startSigning}>Review signature</button>
-        <button className="pill-btn" aria-label="Dismiss signature suggestion" onClick={() => setSignatureDismissed(true)}><Icon name="close" size={14} /></button>
+        <span>{t(signatureTargets[0].kind === "field" ? "Signature field detected on page {page}" : "Possible signature area on page {page}", { page })}</span>
+        <button className="btn primary" onClick={startSigning}>{t("Review signature")}</button>
+        <button className="pill-btn" aria-label={t("Dismiss signature suggestion")} onClick={() => setSignatureDismissed(true)}><Icon name="close" size={14} /></button>
       </div>}
 
       {updateVersion && (
         <div className="update-card" role="status">
           <div>
-            <strong>Odisigner PDF {updateVersion} is ready</strong>
-            <span>Restart to update. Installation on close follows your auto-update setting.</span>
+            <strong>{t("Odisigner PDF {version} is ready", { version: updateVersion })}</strong>
+            <span>{t("Restart to update. Installation on close follows your auto-update setting.")}</span>
           </div>
           <button
             className="btn primary"
             onClick={() => {
               window.folioDesktop?.installUpdate();
             }}
-          >
-            Restart
-          </button>
-          <button className="pill-btn" onClick={() => setUpdateVersion(null)} aria-label="Later" title="Later">
+          >{t("Restart")}</button>
+          <button className="pill-btn" onClick={() => setUpdateVersion(null)} aria-label={t("Later")} title={t("Later")}>
             <Icon name="close" size={15} />
           </button>
         </div>
@@ -1817,10 +1830,10 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
 
       {active && doc && backHint && !toast && !error && !dialog && !pending && !signing && !imageView && !printCopy &&
         <div role="status"><button type="button" ref={backHintButton} className="toast link-return" onBlur={() => setBackHint(null)}
-          onClick={() => navigationRef.current?.back()}><Icon name="chevronLeft" size={15} />{backHint}</button></div>}
+          onClick={() => navigationRef.current?.back()}><Icon name="chevronLeft" size={15} />{t(backHint)}</button></div>}
       {(toast || error) && (
         <div className={`toast ${error ? "error" : ""}`} onClick={() => setError(null)}>
-          {error ?? toast}
+          {t(error ?? toast!)}
         </div>
       )}
     </div>

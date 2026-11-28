@@ -19,7 +19,7 @@ export function finishTextOnClickAway(container: HTMLElement, viewer: PDFViewer,
       || Number(viewer.annotationEditorMode) !== AnnotationEditorType.FREETEXT) return;
     const target = event.target;
     if (!(target instanceof Element)) return;
-    if (!editor?.isConnected || editor.contains(target) || target.closest('[aria-label="Annotation options"]')) return;
+    if (!editor?.isConnected || editor.contains(target) || target.closest(".color-pill")) return;
 
     // Changing mode commits nonempty text and removes empty editors through pdf.js.
     // Capture runs before its layer pointer handlers and the browser's focus change.

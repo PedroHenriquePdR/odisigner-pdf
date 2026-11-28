@@ -36,6 +36,7 @@ async function checkScanSelection(app, page) {
     ctx.fillRect(0, 0, 1000, 500);
     ctx.fillStyle = "black";
     ctx.font = "56px sans-serif";
+    ctx.fillText("São João recebe a informação.", 100, 140);
     ctx.fillText("Select these words", 100, 225);
     ctx.fillText("from a scanned page.", 100, 300);
     ctx.fillText("Grüße aus Köln", 100, 375);
@@ -68,6 +69,7 @@ async function checkScanSelection(app, page) {
     const post = Worker.prototype.postMessage;
     let jobs = 0;
     Worker.prototype.postMessage = function (message, ...rest) {
+      if (message?.action === "loadLanguage") window.ocrLanguages = message.payload.langs;
       if (message?.action !== "recognize") return post.call(this, message, ...rest);
       window.ocrJob = ++jobs;
       window.resumeOcr = () => post.call(this, message, ...rest);
@@ -77,6 +79,18 @@ async function checkScanSelection(app, page) {
           data: { action: "recognize", jobId: message.jobId, status: "reject", data: "Test recognition failure" },
         }));
       }
+    };
+  });
+  // Keep local app assets available but cut off HTTP(S), including requests from the OCR worker.
+  await app.evaluate(({ session }) => {
+    const requests = [];
+    session.defaultSession.webRequest.onBeforeRequest({ urls: ["http://*/*", "https://*/*"] }, (details, respond) => {
+      requests.push(details.url);
+      respond({ cancel: true });
+    });
+    globalThis.finishOfflineScan = () => {
+      session.defaultSession.webRequest.onBeforeRequest(null);
+      return requests;
     };
   });
   await app.evaluate(({ BrowserWindow }, pdf) => BrowserWindow.getAllWindows()[0].webContents.send(
@@ -99,6 +113,11 @@ async function checkScanSelection(app, page) {
   await page.evaluate(() => window.resumeOcr());
   const firstWord = scan.locator(".textLayer span", { hasText: /^Select\s*$/ });
   await firstWord.waitFor({ timeout: 45_000 });
+  assert.deepEqual(await page.evaluate(() => window.ocrLanguages), ["por"]);
+  const portuguese = await scan.locator(".textLayer").innerText();
+  assert.match(portuguese, /São\s+João\s+recebe\s+a\s+informação/);
+  assert.deepEqual(await app.evaluate(() => globalThis.finishOfflineScan()), []);
+  console.log("ok  Portuguese OCR reads accented words from pixels with HTTP(S) blocked");
   await waitForJob(2); // Page 3 is already being recognized while the reader is still on page 2.
   assert.equal(await pageNumber.inputValue(), "2");
   assert.equal(await status.innerText(), "");
@@ -177,14 +196,14 @@ async function checkScanSelection(app, page) {
   const apply = languages.getByRole("button", { name: "Apply" });
   const download = languages.getByRole("button", { name: /^Download ·/ });
   assert.equal(await languages.getByRole("checkbox").count(), Object.keys(ocrCatalog.languages).length);
-  assert.ok(await languages.getByRole("checkbox", { name: "English", exact: true }).isChecked());
-  await languages.getByRole("checkbox", { name: "English", exact: true }).uncheck();
+  assert.ok(await languages.getByRole("checkbox", { name: "Portuguese", exact: true }).isChecked());
+  await languages.getByRole("checkbox", { name: "Portuguese", exact: true }).uncheck();
   assert.ok(await apply.isDisabled());
   await search.fill("espanol");
   await languages.getByRole("checkbox", { name: "Spanish", exact: true }).check();
   await download.click();
   await languages.getByRole("alert").waitFor();
-  assert.equal(await picker.innerText(), "English", "a damaged pack must not replace the active selection");
+  assert.equal(await picker.innerText(), "Portuguese", "a damaged pack must not replace the active selection");
   await download.click();
   await languages.waitFor({ state: "hidden" });
   await page.keyboard.press("Escape");

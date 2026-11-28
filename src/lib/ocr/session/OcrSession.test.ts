@@ -5,7 +5,10 @@ const mocks = vi.hoisted(() => ({
   saveOcrPage: vi.fn(async (_id: string, _page: number, _items: unknown[]) => {}),
   createWorker: vi.fn(),
 }));
-vi.mock("../storage/ocrStore", () => ({ getOcrPages: mocks.getOcrPages, saveOcrPage: mocks.saveOcrPage, ocrLanguageKey: (languages: string[]) => [...new Set(languages)].join("+") || "eng" }));
+vi.mock("../storage/ocrStore", async importOriginal => ({
+  ...await importOriginal<typeof import("../storage/ocrStore")>(),
+  getOcrPages: mocks.getOcrPages, saveOcrPage: mocks.saveOcrPage,
+}));
 vi.mock("../../../pdf", () => ({
   pdfjs: { OPS: { save: 10, restore: 11, transform: 12, paintImageXObject: 85, paintInlineImageXObject: 86, paintImageMaskXObject: 83 } },
 }));
@@ -143,7 +146,7 @@ describe("restore", () => {
     mocks.getOcrPages.mockResolvedValue(new Map([[1, [{ str: "a" }]], [3, []]]));
     const session = new OcrSession(makePdf([makePage(), makePage(), makePage()]), "doc-key");
     await session.restore();
-    expect(mocks.getOcrPages).toHaveBeenCalledWith("doc-key", ["eng"]);
+    expect(mocks.getOcrPages).toHaveBeenCalledWith("doc-key", ["por"]);
     expect([...session.pages.keys()]).toEqual([1]);
     expect(session.version).toBe(1);
   });

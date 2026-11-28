@@ -12,7 +12,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import assert from "node:assert/strict";
 import { electronPath } from "./electron-path.mjs";
-import { readerPage } from "./reader-page.mjs";
+import { englishTestProfile, readerPage } from "./reader-page.mjs";
 import { checkReaderTools } from "./smoke-reader-tools.mjs";
 import { checkCertificateSigning } from "./smoke-certificate-signing.mjs";
 import { checkSignatureTargets } from "./smoke-signature-targets.mjs";
@@ -27,6 +27,7 @@ mkdirSync(shots, { recursive: true });
 // The window stays hidden so a local run doesn't pop up over other work; ODISIGNER_SMOKE_SHOW=1 shows it.
 const env = { ...process.env, ODISIGNER_TEST_USER_DATA: mkdtempSync(path.join(tmpdir(), "odisigner-pdf-smoke-")),
   ODISIGNER_TEST_HIDDEN: process.env.ODISIGNER_SMOKE_SHOW === "1" ? "0" : "1" };
+englishTestProfile(env.ODISIGNER_TEST_USER_DATA);
 delete env.ELECTRON_RUN_AS_NODE;
 const executablePath = electronPath(env);
 // Containers often run as root, where Chromium's sandbox can't start. The made-up names stand in for web addresses

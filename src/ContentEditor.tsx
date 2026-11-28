@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type CSSProperties, type Ref, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import type { PageViewport } from "pdfjs-dist";
@@ -219,20 +220,21 @@ export function ContentEditor({ ref, nextSelection, pdf, viewer, bus, snapshot, 
 
   return <>
     {surfaces.map(s => createPortal(<>
-      {(targets.get(s.page) ?? []).map(t => <button key={t.index} type="button" className="folio-content-target"
-        data-kind={t.kind} data-locked={t.kind === "text" && unsupportedDirection(t.label) ? "" : undefined}
-        aria-label={t.label} aria-pressed={selected?.page === s.page && selected.target === t}
-        disabled={busy || !!imageDraft} style={rectangle(t,s.viewport)} onClick={() => pick(s,t)}
+      {(targets.get(s.page) ?? []).map(target => <button key={target.index} type="button" className="folio-content-target"
+        data-kind={target.kind} data-locked={target.kind === "text" && unsupportedDirection(target.label) ? "" : undefined}
+        aria-label={target.kind === "image" ? t("Image {number}", { number: target.ordinal! + 1 }) : target.label}
+        aria-pressed={selected?.page === s.page && selected.target === target}
+        disabled={busy || !!imageDraft} style={rectangle(target,s.viewport)} onClick={() => pick(s,target)}
         onPointerDown={e => {
           if (!modified || e.button !== 0) return;
           e.preventDefault();
-          nextSelection.current = { from: pdf, page: s.page, target: t };
+          nextSelection.current = { from: pdf, page: s.page, target };
           void finish().then(ok => { if (!ok) nextSelection.current = null; });
         }} />)}
       {imageDraft?.page === s.page && <ImagePlacement draft={imageDraft} viewport={s.viewport} onChange={setImageDraft} disabled={busy} />}
       {selected?.page === s.page && (selected.target.kind === "text" ? <>
         <div className="folio-old-text" style={{ ...rectangle(selected.target,s.viewport), background: selected.paper }} />
-        <input ref={input} className="folio-inline-text" dir="auto" aria-label="Edit text on page" maxLength={32767}
+        <input ref={input} className="folio-inline-text" dir="auto" aria-label={t("Edit text on page")} maxLength={32767}
           style={{ ...inputStyle(selected.target,s.viewport,selected.paper),
             ...(selected.target.fitted || isArabicText(selected.target.label) || isArabicText(value)
               ? { fontFamily: "FolioArabic, sans-serif" } : face?.target === selected.target ? { fontFamily: face.family } : {}) }} value={value} readOnly={busy}
@@ -244,18 +246,18 @@ export function ContentEditor({ ref, nextSelection, pdf, viewer, bus, snapshot, 
             if (e.key === "Escape" && !pending.current) { e.stopPropagation(); selectedRef.current = null; setSelected(null); setError(""); }
           }} />
       </> : <div className="folio-image-actions" style={{ left: rectangle(selected.target,s.viewport).left, top: rectangle(selected.target,s.viewport).top }}>
-        <button className="btn" disabled={busy} onClick={() => file.current?.click()}>Replace image…</button>
-        <input hidden ref={file} type="file" aria-label="Replacement image" accept="image/png,image/jpeg" onChange={e => {
+        <button className="btn" disabled={busy} onClick={() => file.current?.click()}>{t("Replace image…")}</button>
+        <input hidden ref={file} type="file" aria-label={t("Replacement image")} accept="image/png,image/jpeg" onChange={e => {
           const picked = e.target.files?.[0]; e.target.value = "";
           if (picked) void commit({ kind: "image", index: selected.target.index, file: picked });
         }} />
       </div>)}
     </>,s.host,s.page))}
-    {imageDraft && <div className="folio-place-actions" role="toolbar" aria-label="Image placement">
-      <button type="button" className="btn" disabled={busy} onClick={() => { setImageDraft(null); setError(""); }}>Cancel</button>
-      <button type="button" className="btn primary" disabled={busy} onClick={() => void finish()}>Place image</button>
+    {imageDraft && <div className="folio-place-actions" role="toolbar" aria-label={t("Image placement")}>
+      <button type="button" className="btn" disabled={busy} onClick={() => { setImageDraft(null); setError(""); }}>{t("Cancel")}</button>
+      <button type="button" className="btn primary" disabled={busy} onClick={() => void finish()}>{t("Place image")}</button>
     </div>}
-    <div className="folio-edit-status" role={error ? "alert" : "status"}>{error || (busy ? "Applying edit…" :
-      !imageDraft && surfaces.length > 0 && surfaces.every(s => targets.get(s.page)?.length === 0) ? "No editable text or images on this page." : "")}</div>
+    <div className="folio-edit-status" role={error ? "alert" : "status"}>{error ? t(error) : (busy ? t("Applying edit…") :
+      !imageDraft && surfaces.length > 0 && surfaces.every(s => targets.get(s.page)?.length === 0) ? t("No editable text or images on this page.") : "")}</div>
   </>;
 }

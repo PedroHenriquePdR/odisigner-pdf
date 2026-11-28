@@ -4,6 +4,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { createOpenRouter } = require("../electron/openrouter.cjs");
+require("../electron/locale.cjs").setLocale("en-US");
 
 const key = "test-only-example-key";
 const question = { model: "fixture/reader", document: { name: "Example.pdf", text: "[Page 1] A sample", truncated: false },

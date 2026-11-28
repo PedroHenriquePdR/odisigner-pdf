@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { Fragment, useState, type ReactNode } from "react";
 import { Modal } from "./Dialogs";
 import { RELEASES_URL } from "./updates";
@@ -22,9 +23,9 @@ export function ChangelogDialog({ upgradeNotes, onClose }: { upgradeNotes?: Rele
   const pages = Math.ceil(releases.length / PAGE_SIZE);
   const visible = releases.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
   return (
-    <Modal title="What's new" onClose={onClose}>
+    <Modal title={t("What's new")} onClose={onClose}>
       <div className="changelog">
-        {!upgradeNotes && visible.some(r => r.project === "Folio") && <p>Folio entries are from the original project.</p>}
+        {!upgradeNotes && visible.some(r => r.project === "Folio") && <p>{t("Folio entries are from the original project.")}</p>}
         {upgradeNotes ? upgradeNotes.map((r) => (
           <section key={r.version}>
             <h3>{r.project} {r.version}</h3>
@@ -38,15 +39,15 @@ export function ChangelogDialog({ upgradeNotes, onClose }: { upgradeNotes?: Rele
         ))}
       </div>
       {upgradeNotes ? <div className="upgrade-footer">
-        <span>Read past changes in Settings → About.</span>
-        <button className="btn primary" autoFocus onClick={onClose}>Done</button>
+        <span>{t("Read past changes in Settings → About.")}</span>
+        <button className="btn primary" autoFocus onClick={onClose}>{t("Done")}</button>
       </div> : <footer className="history-footer">
-        <nav aria-label="Changelog pages">
-          <button className="btn ghost" disabled={page === 0} onClick={() => setPage(page - 1)}>Newer releases</button>
-          <span aria-live="polite">Page {page + 1} of {pages}</span>
-          <button className="btn ghost" disabled={page + 1 >= pages} onClick={() => setPage(page + 1)}>Older releases</button>
+        <nav aria-label={t("Changelog pages")}>
+          <button className="btn ghost" disabled={page === 0} onClick={() => setPage(page - 1)}>{t("Newer releases")}</button>
+          <span aria-live="polite">{t("Page {page} of {total}", { page: page + 1, total: pages })}</span>
+          <button className="btn ghost" disabled={page + 1 >= pages} onClick={() => setPage(page + 1)}>{t("Older releases")}</button>
         </nav>
-        <a href={RELEASES_URL} target="_blank" rel="noreferrer">View releases on GitHub</a>
+        <a href={RELEASES_URL} target="_blank" rel="noreferrer">{t("View releases on GitHub")}</a>
       </footer>}
     </Modal>
   );

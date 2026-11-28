@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { useEffect, useRef, useState } from "react";
 import type { PDFDocumentProxy } from "./pdf";
 import type { EventBus, PDFFindController } from "./viewer";
@@ -78,15 +79,15 @@ export function SearchResults({ pdf, controller, bus, onSelect }: {
     };
   }, [pdf, controller, bus]);
 
-  return <aside className="search-results" aria-label="Search results">
-    <h3>Matching pages <span>{pageCount}</span></h3>
-    {results.length === 0 && <p className="search-hint">{keys("Search above to see matching pages. Enter and Shift+Enter navigate individual matches.")}</p>}
+  return <aside className="search-results" aria-label={t("Search results")}>
+    <h3>{t("Matching pages")} <span>{pageCount}</span></h3>
+    {results.length === 0 && <p className="search-hint">{keys(t("Search above to see matching pages. Enter and Shift+Enter navigate individual matches."))}</p>}
     <div className="search-result-list">
-      {results.map(result => <button key={result.page} aria-label={"Go to page " + result.page + ", " + result.count + " matches"} onClick={() => onSelect(result.page)}>
-        <strong>Page {result.page} <span>{result.count} {result.count === 1 ? "match" : "matches"}</span></strong>
+      {results.map(result => <button key={result.page} aria-label={result.count === 1 ? t("Go to page {page}, 1 match", { page: result.page }) : t("Go to page {page}, {count} matches", { page: result.page, count: result.count })} onClick={() => onSelect(result.page)}>
+        <strong>{t("Page {page}", { page: result.page })} <span>{result.count === 1 ? t("1 match") : t("{count} matches", { count: result.count })}</span></strong>
         <span>{result.before}<mark>{result.match}</mark>{result.after}</span>
       </button>)}
     </div>
-    {pageCount > 100 && <p className="search-hint">Showing the first 100 matching pages. Use Enter to reach every match.</p>}
+    {pageCount > 100 && <p className="search-hint">{t("Showing the first 100 matching pages. Use Enter to reach every match.")}</p>}
   </aside>;
 }

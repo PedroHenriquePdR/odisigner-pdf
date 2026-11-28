@@ -1,3 +1,5 @@
+import { formatMessage } from "../electron/locale-format.mjs";
+
 export type PrintMode = "size" | "poster" | "multiple" | "booklet";
 export type PrintSettings = {
   mode: PrintMode; sizing: "fit" | "actual" | "shrink" | "custom";
@@ -20,6 +22,17 @@ export const MAX_PRINT_DECODED_BYTES = 576 * 1024 * 1024;
 export function printPixels(size: PageSize, dpi: number) {
   return { width: Math.ceil(size.width * dpi / 72), height: Math.ceil(size.height * dpi / 72) };
 }
+// Keep the layout engine usable by Node callers and let the dialog format variable limits in its language.
+export class PrintLimitError extends Error {
+  readonly template: string;
+  readonly values: Record<string, number>;
+  constructor(template: string, values: Record<string, number>) {
+    super(formatMessage("en-US", {}, template, values));
+    this.template = template;
+    this.values = values;
+  }
+}
+
 export function checkPrintBudget(sheets: PageSize[], dpi: number) {
   if (![150, 300, 600].includes(dpi)) throw new Error("Choose 150, 300 or 600 dpi.");
   let bytes = 0;
@@ -28,7 +41,7 @@ export function checkPrintBudget(sheets: PageSize[], dpi: number) {
     if (!Number.isFinite(width * height) || width * height > MAX_PRINT_PIXELS) throw new Error("A sheet exceeds the 48-megapixel limit. Choose a lower DPI or smaller paper.");
     bytes += width * height * 4;
   }
-  if (bytes > MAX_PRINT_DECODED_BYTES) throw new Error(`This job needs ${Math.ceil(bytes / 1024 / 1024)} MiB of decoded images, above the 576 MiB limit. Select fewer pages, reduce poster scale/overlap, or choose a lower DPI.`);
+  if (bytes > MAX_PRINT_DECODED_BYTES) throw new PrintLimitError("This job needs {size} MiB of decoded images, above the 576 MiB limit. Select fewer pages, reduce poster scale/overlap, or choose a lower DPI.", { size: Math.ceil(bytes / 1024 / 1024) });
   return bytes;
 }
 
@@ -39,7 +52,7 @@ export function parsePages(text: string, count: number): number[] {
     const match = part.trim().match(/^(\d+)(?:\s*-\s*(\d+))?$/);
     if (!match) throw new Error("Use page numbers or ranges, for example 1-3, 5.");
     const start = Number(match[1]), end = Number(match[2] ?? start);
-    if (start < 1 || end > count || start > end) throw new Error(`Pages must be between 1 and ${count}, in ascending ranges.`);
+    if (start < 1 || end > count || start > end) throw new PrintLimitError("Pages must be between 1 and {count}, in ascending ranges.", { count });
     for (let n = start; n <= end; n++) selected.add(n);
   }
   return [...selected].sort((a, b) => a - b);

@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { checkImageDimensions, checkImageFileSize } from "./pdfInput";
 import type { PageViewport } from "pdfjs-dist";
@@ -6,7 +7,8 @@ export type ImageBox = [number, number, number, number];
 export interface ImageDraft { file: File; page: number; rotation: number; box: ImageBox }
 
 const corners = [
-  ["nw", "top left"], ["ne", "top right"], ["sw", "bottom left"], ["se", "bottom right"],
+  ["nw", "Resize image from top left"], ["ne", "Resize image from top right"],
+  ["sw", "Resize image from bottom left"], ["se", "Resize image from bottom right"],
 ] as const;
 type Handle = typeof corners[number][0] | "move";
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
@@ -96,7 +98,7 @@ export function ImagePlacement({ draft, viewport, onChange, disabled }: {
     change(shifted(draft.box, viewport, handle, event.key === "ArrowLeft" ? -step : event.key === "ArrowRight" ? step : 0,
       event.key === "ArrowUp" ? -step : event.key === "ArrowDown" ? step : 0));
   };
-  return <div ref={frame} className="folio-image-placement" role="group" aria-label="Move inserted image" tabIndex={0}
+  return <div ref={frame} className="folio-image-placement" role="group" aria-label={t("Move inserted image")} tabIndex={0}
     style={rect} onPointerDown={e => down(e, "move")} onPointerMove={move} onPointerUp={e => {
       if (drag.current?.id === e.pointerId) { move(e); drag.current = null; }
     }} onPointerCancel={e => {
@@ -105,6 +107,6 @@ export function ImagePlacement({ draft, viewport, onChange, disabled }: {
     {src && <img src={src} alt="" draggable={false} style={{ width: angle%180 ? rect.height : rect.width,
       height: angle%180 ? rect.width : rect.height, transform: `translate(-50%, -50%) rotate(${angle}deg)` }} />}
     {corners.map(([handle,label]) => <button key={handle} type="button" className={"image-corner "+handle} disabled={disabled}
-      aria-label={"Resize image from "+label} onPointerDown={e => down(e, handle)} onKeyDown={e => key(e, handle)} />)}
+      aria-label={t(label)} onPointerDown={e => down(e, handle)} onKeyDown={e => key(e, handle)} />)}
   </div>;
 }

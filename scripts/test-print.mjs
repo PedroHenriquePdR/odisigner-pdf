@@ -51,7 +51,7 @@ for (const dpi of [150, 300, 600]) assert.deepEqual(printPixels(sizes[0], dpi), 
 checkPrintBudget(sizes.slice(0, 4), 600);
 assert.throws(() => checkPrintBudget(sizes.slice(0, 5), 600), /576 MiB/);
 assert.throws(() => checkPrintBudget(sizes, 1200));
-assert.throws(() => validatePrintJob({ ...job, dpi: 300 }), /dimensions/);
-assert.throws(() => validatePrintJob({ ...job, dpi: 600, images: Array(5).fill(job.images[0]) }), /memory limit/);
+assert.throws(() => validatePrintJob({ ...job, dpi: 300 }), /dimensões/);
+assert.throws(() => validatePrintJob({ ...job, dpi: 600, images: Array(5).fill(job.images[0]) }), /limite de memória/);
 console.log("ok print ranges, sizing, orientation, poster tiles, multiple, booklet padding and print IPC validation");
 console.log("ok DPI dimensions/budget, PNG dimension validation, inch/mm conversion, overlap coverage and exact-fit tile counts");

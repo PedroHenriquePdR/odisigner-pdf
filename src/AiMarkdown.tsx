@@ -4,6 +4,7 @@ import remarkMath from "remark-math";
 import remarkBreaks from "remark-breaks";
 import rehypeKatex from "rehype-katex";
 import { normalizeMathDelimiters } from "./chatMath";
+import { t, useLocale } from "./i18n";
 import "katex/dist/katex.min.css";
 
 interface MarkdownNode {
@@ -22,7 +23,7 @@ function remarkPageReferences() {
       node.children = node.children.flatMap((child) => {
         if (child.type !== "text" || !child.value) { visit(child); return [child]; }
         const parts: MarkdownNode[] = [];
-        const pattern = /\((?:p|pp|page|pages)\.?\s*(\d+)(?:[–-]\d+)?\)/gi;
+        const pattern = /\((?:pp?|pages?|págs?|páginas?)\.?\s*(\d+)(?:[–-]\d+)?\)/gi;
         let last = 0;
         for (const match of child.value.matchAll(pattern)) {
           if (match.index! > last) parts.push({ type: "text", value: child.value.slice(last, match.index) });
@@ -38,6 +39,7 @@ function remarkPageReferences() {
 }
 
 export const AiMarkdown = memo(function AiMarkdown({ text, onPage }: { text: string; onPage: (n: number) => void }) {
+  useLocale();
   return (
     <ReactMarkdown
       skipHtml
@@ -48,7 +50,7 @@ export const AiMarkdown = memo(function AiMarkdown({ text, onPage }: { text: str
         a: ({ node, children }) => {
           const page = Number(node?.properties["data-folio-page"]);
           return Number.isSafeInteger(page) && page > 0
-            ? <button className="page-ref" onClick={() => onPage(page)} title={`Go to page ${page}`}>{children}</button>
+            ? <button className="page-ref" onClick={() => onPage(page)} title={t("Go to page {page}", { page })}>{children}</button>
             : <>{children}</>;
         },
       }}

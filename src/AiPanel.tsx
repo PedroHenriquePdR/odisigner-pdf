@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { Icon } from "./icons";
@@ -85,10 +86,10 @@ function CopyResponse({ text }: { text: string }) {
   }, [label]);
 
   return (
-    <button className="link small copy-response" title="Copy response as Markdown"
+    <button className="link small copy-response" title={t("Copy response as Markdown")}
       onClick={async () => setLabel(await copyText(text) ? "Copied" : "Copy failed")}>
       <Icon name={label === "Copied" ? "check" : "copy"} size={13} />
-      <span aria-live="polite">{label}</span>
+      <span aria-live="polite">{t(label)}</span>
     </button>
   );
 }
@@ -110,12 +111,12 @@ function NewConversationDialog({ onCancel, onConfirm }: { onCancel: () => void; 
     if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
     else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
   }}>
-    <Modal title="Start a new conversation?" onClose={onCancel}>
+    <Modal title={t("Start a new conversation?")} onClose={onCancel}>
       <div className="password-form">
-        <p>The current conversation for this document will be deleted. This cannot be undone.</p>
+        <p>{t("The current conversation for this document will be deleted. This cannot be undone.")}</p>
         <div className="form-actions">
-          <button className="btn ghost" autoFocus onClick={onCancel}>Cancel</button>
-          <button className="btn primary" onClick={onConfirm}>Delete conversation</button>
+          <button className="btn ghost" autoFocus onClick={onCancel}>{t("Cancel")}</button>
+          <button className="btn primary" onClick={onConfirm}>{t("Delete conversation")}</button>
         </div>
       </div>
     </Modal>
@@ -305,18 +306,18 @@ export function AiPanel({ pdf, docId, persist, docName, context, onClearContext,
     : context ? "Ask about the selected passage…" : "Ask about this document…";
 
   return (
-    <aside className="ai-panel" aria-label="Ask AI">
+    <aside className="ai-panel" aria-label={t("Ask AI")}>
       <header className="ai-head">
-        <div className="ai-title"><Icon name="sparkle" size={16} /> Ask AI</div>
-        {ai && <select className="ai-provider" aria-label="AI provider" value={provider} disabled={!!busy}
+        <div className="ai-title"><Icon name="sparkle" size={16} /> {t("Ask AI")}</div>
+        {ai && <select className="ai-provider" aria-label={t("AI provider")} value={provider} disabled={!!busy}
           onChange={event => saveAiPreference("odisigner-pdf:ai-provider", event.target.value)}>
-          {Object.entries(PROVIDERS).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+          {Object.entries(PROVIDERS).map(([id, name]) => <option key={id} value={id}>{t(name)}</option>)}
         </select>}
         <div className="ai-head-actions">
-          <button ref={newConversationRef} className="pill-btn" title="New conversation" aria-label="New conversation" disabled={!messages.length || !!busy} onClick={() => setConfirmNew(true)}>
+          <button ref={newConversationRef} className="pill-btn" title={t("New conversation")} aria-label={t("New conversation")} disabled={!messages.length || !!busy} onClick={() => setConfirmNew(true)}>
             <Icon name="plus" size={15} />
           </button>
-          <button className="pill-btn" title="Close" aria-label="Close Ask AI" onClick={onClose}>
+          <button className="pill-btn" title={t("Close")} aria-label={t("Close Ask AI")} onClick={onClose}>
             <Icon name="close" size={15} />
           </button>
         </div>
@@ -324,64 +325,64 @@ export function AiPanel({ pdf, docId, persist, docName, context, onClearContext,
 
       <div className="ai-body" ref={listRef}>
         {!ai ? (
-          <div className="ai-card"><p>Ask AI is available in the Odisigner PDF desktop app.</p></div>
+          <div className="ai-card"><p>{t("Ask AI is available in the Odisigner PDF desktop app.")}</p></div>
         ) : !status ? (
-          <p className="ai-checking">Checking connections…</p>
+          <p className="ai-checking">{t("Checking connections…")}</p>
         ) : provider === "chatgpt" && !chatgptConnected ? (
           <div className="ai-card">
-            <h3>Use your ChatGPT plan</h3>
-            <p>Sign in with ChatGPT to ask questions using your existing ChatGPT plan (Go, Plus, or Pro). No API key needed.</p>
+            <h3>{t("Use your ChatGPT plan")}</h3>
+            <p>{t("Sign in with ChatGPT to ask questions using your existing ChatGPT plan (Go, Plus, or Pro). No API key needed.")}</p>
             {/* Stays clickable while waiting: a closed browser tab is opened again. */}
             <button className="btn primary chatgpt-btn" onClick={signIn}>
-              {signingIn ? "Open the sign-in page again" : "Continue with ChatGPT"}
+              {t(signingIn ? "Open the sign-in page again" : "Continue with ChatGPT")}
             </button>
-            {signingIn && <p className="fine">Finish signing in in your browser, then come back here.</p>}
-            <p className="fine">When you ask, Odisigner PDF sends your question and the document's text to OpenAI. Nothing is sent otherwise.</p>
+            {signingIn && <p className="fine">{t("Finish signing in in your browser, then come back here.")}</p>}
+            <p className="fine">{t("When you ask, Odisigner PDF sends your question and the document's text to OpenAI. Nothing is sent otherwise.")}</p>
           </div>
         ) : provider === "claude" && !(status.claude.installed && status.claude.loggedIn) ? (
           <div className="ai-card">
-            <h3>Use your Claude subscription</h3>
+            <h3>{t("Use your Claude subscription")}</h3>
             {!status.claude.installed ? (
-              <p>Odisigner PDF uses Claude Code, Anthropic's official app, signed in with your own Claude Pro or Max account. Install Claude Code, sign in once, then check again.</p>
+              <p>{t("Odisigner PDF uses Claude Code, Anthropic's official app, signed in with your own Claude Pro or Max account. Install Claude Code, sign in once, then check again.")}</p>
             ) : (
-              <p>Claude Code is installed but not signed in. Open a terminal, run <code>claude</code>, and sign in with your Claude account.</p>
+              <p>{t("Claude Code is installed but not signed in. Open a terminal, run")} <code>claude</code>{t(", and sign in with your Claude account.")}</p>
             )}
             <div className="ai-card-actions">
-              {!status.claude.installed && <a className="btn ghost" href={CLAUDE_CODE_URL} target="_blank" rel="noreferrer">Get Claude Code</a>}
-              <button className="btn primary" onClick={async () => setStatus({ ...status, claude: await ai.recheckClaude() })}>Check again</button>
+              {!status.claude.installed && <a className="btn ghost" href={CLAUDE_CODE_URL} target="_blank" rel="noreferrer">{t("Get Claude Code")}</a>}
+              <button className="btn primary" onClick={async () => setStatus({ ...status, claude: await ai.recheckClaude() })}>{t("Check again")}</button>
             </div>
-            <p className="fine">Odisigner PDF never sees your Claude password or tokens. When you ask, it sends your question and the document's text to Anthropic through Claude Code.</p>
+            <p className="fine">{t("Odisigner PDF never sees your Claude password or tokens. When you ask, it sends your question and the document's text to Anthropic through Claude Code.")}</p>
           </div>
         ) : provider === "openrouter" && !connected.openrouter ? (
           <div className="ai-card">
-            <h3>Connect OpenRouter</h3>
-            <p>{status.openrouter?.configured ? "Choose a model for your questions." : "Use your own API key and choose a model in Settings."}</p>
-            <button className="btn primary" onClick={onSettings}>Open Ask AI settings</button>
+            <h3>{t("Connect OpenRouter")}</h3>
+            <p>{t(status.openrouter?.configured ? "Choose a model for your questions." : "Use your own API key and choose a model in Settings.")}</p>
+            <button className="btn primary" onClick={onSettings}>{t("Open Ask AI settings")}</button>
           </div>
         ) : provider === "custom" && !connected.custom ? (
           <div className="ai-card">
-            <h3>Connect an endpoint</h3>
-            <p>{status.custom?.configured ? "Choose a model for your questions." : "Enter your server's address, an optional key, and a model in Settings."}</p>
-            <button className="btn primary" onClick={onSettings}>Open Ask AI settings</button>
+            <h3>{t("Connect an endpoint")}</h3>
+            <p>{t(status.custom?.configured ? "Choose a model for your questions." : "Enter your server's address, an optional key, and a model in Settings.")}</p>
+            <button className="btn primary" onClick={onSettings}>{t("Open Ask AI settings")}</button>
           </div>
         ) : (
           <>
             {provider === "chatgpt" && !status.chatgpt.welcomeSeen && (
               <div className="ai-card ai-welcome">
-                <p><strong>You're connected{status.chatgpt.email ? ` as ${status.chatgpt.email}` : ""}.</strong> Questions you ask in Odisigner PDF use your ChatGPT plan. You can manage usage in ChatGPT settings.</p>
+                <p><strong>{status.chatgpt.email ? t("You're connected as {email}.", { email: status.chatgpt.email }) : t("You're connected.")}</strong> {t("Questions you ask in Odisigner PDF use your ChatGPT plan. You can manage usage in ChatGPT settings.")}</p>
                 <div className="ai-card-actions">
-                  <a className="btn ghost" href={USAGE_URL} target="_blank" rel="noreferrer">Manage usage</a>
-                  <button className="btn primary" onClick={async () => { await ai.chatgptWelcomeSeen(); setStatus(await ai.status()); }}>Got it</button>
+                  <a className="btn ghost" href={USAGE_URL} target="_blank" rel="noreferrer">{t("Manage usage")}</a>
+                  <button className="btn primary" onClick={async () => { await ai.chatgptWelcomeSeen(); setStatus(await ai.status()); }}>{t("Got it")}</button>
                 </div>
               </div>
             )}
             {messages.length === 0 && (
               <div className="ai-empty">
-                <p>Ask anything about <strong>{docName.replace(/\.pdf$/i, "")}</strong>, or select text in the document and choose <em>Ask AI</em>.</p>
+                <p>{t("Ask anything about")} <strong>{docName.replace(/\.pdf$/i, "")}</strong>{t(", or select text in the document and choose")} <em>{t("Ask AI")}</em>.</p>
                 <div className="suggestions">
                   {(context ? ["Explain this in simple terms", "Why does this matter?", "Summarize this passage"]
                     : ["Summarize this document", "What are the key takeaways?", "What questions does this leave open?"]).map((q) => (
-                    <button key={q} className="suggestion" onClick={() => void send(q)}>{q}</button>
+                    <button key={q} className="suggestion" onClick={() => void send(t(q))}>{t(q)}</button>
                   ))}
                 </div>
               </div>
@@ -390,17 +391,17 @@ export function AiPanel({ pdf, docId, persist, docName, context, onClearContext,
               <div key={i} className={`msg ${m.role}`}>
                 {m.role === "user" ? (
                   <>
-                    {m.context && <blockquote>p. {m.context.page}: {m.context.text.length > 220 ? m.context.text.slice(0, 220) + "…" : m.context.text}</blockquote>}
+                    {m.context && <blockquote>{t("p.")} {m.context.page}: {m.context.text.length > 220 ? m.context.text.slice(0, 220) + "…" : m.context.text}</blockquote>}
                     <p>{m.content}</p>
                   </>
                 ) : m.error ? (
                   <div className="msg-error">
-                    <p>{m.error.message}</p>
+                    <p>{t(m.error.message)}</p>
                     {m.error.code === "usage_limit" && provider === "chatgpt" && (
-                      <a className="btn primary" href={m.error.link || USAGE_URL} target="_blank" rel="noreferrer">Manage usage</a>
+                      <a className="btn primary" href={m.error.link || USAGE_URL} target="_blank" rel="noreferrer">{t("Manage usage")}</a>
                     )}
                     {m.error.code === "signed_out" && provider === "chatgpt" && (
-                      <button className="btn primary" onClick={signIn}>Continue with ChatGPT</button>
+                      <button className="btn primary" onClick={signIn}>{t("Continue with ChatGPT")}</button>
                     )}
                   </div>
                 ) : m.content ? (
@@ -411,20 +412,20 @@ export function AiPanel({ pdf, docId, persist, docName, context, onClearContext,
                     {(!busy || i < messages.length - 1) && <CopyResponse text={m.content} />}
                   </>
                 ) : (
-                  <div className="typing" aria-label="Thinking"><span /><span /><span /></div>
+                  <div className="typing" aria-label={t("Thinking")}><span /><span /><span /></div>
                 )}
               </div>
             ))}
           </>
         )}
-        {setupError && <div className="msg-error"><p>{setupError}</p></div>}
+        {setupError && <div className="msg-error"><p>{t(setupError)}</p></div>}
       </div>
 
       <footer className="ai-foot">
         {context && (
           <div className="context-chip">
-            <span>p. {context.page}: “{context.text.length > 90 ? context.text.slice(0, 90) + "…" : context.text}”</span>
-            <button onClick={onClearContext} aria-label="Ask about the whole document instead" title="Ask about the whole document instead">
+            <span>{t("p.")} {context.page}: “{context.text.length > 90 ? context.text.slice(0, 90) + "…" : context.text}”</span>
+            <button onClick={onClearContext} aria-label={t("Ask about the whole document instead")} title={t("Ask about the whole document instead")}>
               <Icon name="close" size={12} />
             </button>
           </div>
@@ -441,7 +442,7 @@ export function AiPanel({ pdf, docId, persist, docName, context, onClearContext,
             value={input}
             rows={2}
             disabled={!ready}
-            placeholder={placeholder}
+            placeholder={t(placeholder)}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Enter" && !e.shiftKey) {
@@ -451,11 +452,11 @@ export function AiPanel({ pdf, docId, persist, docName, context, onClearContext,
             }}
           />
           {busy ? (
-            <button type="button" className="send-btn" onClick={stop} title="Stop" aria-label="Stop">
+            <button type="button" className="send-btn" onClick={stop} title={t("Stop")} aria-label={t("Stop")}>
               <Icon name="stop" size={15} />
             </button>
           ) : (
-            <button type="submit" className="send-btn" disabled={!ready || !input.trim()} title="Send (Enter)" aria-label="Send">
+            <button type="submit" className="send-btn" disabled={!ready || !input.trim()} title={t("Send (Enter)")} aria-label={t("Send")}>
               <Icon name="send" size={16} />
             </button>
           )}
@@ -463,15 +464,15 @@ export function AiPanel({ pdf, docId, persist, docName, context, onClearContext,
         {ready && (
           <div className="ai-meta">
             {provider === "openrouter" || provider === "custom" ? <button className="link small router-model-link" title={model} onClick={onSettings}>{model}</button> :
-            <select value={model} onChange={(e) => saveAiPreference(modelKey, e.target.value)} aria-label="Model">
-              {(provider === "chatgpt" ? models : CLAUDE_MODELS).map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+            <select value={model} onChange={(e) => saveAiPreference(modelKey, e.target.value)} aria-label={t("Model")}>
+              {(provider === "chatgpt" ? models : CLAUDE_MODELS).map((m) => <option key={m.id} value={m.id}>{provider === "claude" && !m.id ? t("Default model") : m.name}</option>)}
             </select>}
             {provider === "chatgpt" ? (
-              <span>Using ChatGPT plan · <a href={USAGE_URL} target="_blank" rel="noreferrer">Manage usage</a></span>
-            ) : provider === "openrouter" ? <span>Billed by OpenRouter</span> : provider === "custom" ? (
-              <span title={status?.custom.baseUrl}>Sent to {status?.custom.configured ? new URL(status.custom.baseUrl).host : "your endpoint"}</span>
+              <span>{t("Using ChatGPT plan ·")} <a href={USAGE_URL} target="_blank" rel="noreferrer">{t("Manage usage")}</a></span>
+            ) : provider === "openrouter" ? <span>{t("Billed by OpenRouter")}</span> : provider === "custom" ? (
+              <span title={status?.custom.baseUrl}>{status?.custom.configured ? t("Sent to {host}", { host: new URL(status.custom.baseUrl).host }) : t("Sent to your endpoint")}</span>
             ) : (
-              <span>{status?.claude.subscription ? "Using your Claude subscription via Claude Code" : "Using Claude Code"}</span>
+              <span>{t(status?.claude.subscription ? "Using your Claude subscription via Claude Code" : "Using Claude Code")}</span>
             )}
           </div>
         )}
