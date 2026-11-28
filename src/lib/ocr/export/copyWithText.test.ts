@@ -1,6 +1,7 @@
 import { PDFDocument, PDFHexString, PDFName, PDFString } from "pdf-lib";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { protectedByOwner, protectedWithPassword } from "../../../testing/fixtures";
+import { setLocale, t } from "../../../i18n";
 import { openPdf } from "../../../testing/pdfjs";
 import type { OcrSession } from "../session/OcrSession";
 import type { TextItem } from "../types";
@@ -105,7 +106,7 @@ describe("copyWithText", () => {
     const session = sessionFor({}, [[1, [{ ...word, str: "日本語" }]]]);
     const copy = await copyWithText(session, bytes);
     expect(copy).toEqual({ bytes, embedded: false, problem: "characters" });
-    expect(savedMessage({ markup: false, ...copy })).toMatch(/saved without an OCR text layer/);
+    expect(t(savedMessage({ markup: false, ...copy }))).toMatch(/salvas sem uma camada de texto de OCR/);
   });
 
   it("still returns the copy, and says so, when the text can't be added", async () => {
@@ -122,19 +123,26 @@ describe("copyWithText", () => {
 
 describe("savedMessage", () => {
   it("is the plain message when there is nothing to report", () => {
-    expect(savedMessage({ markup: false, embedded: false })).toBe("Download started");
+    expect(t(savedMessage({ markup: false, embedded: false }))).toBe("Download iniciado");
   });
 
   it("says what the copy carries", () => {
-    expect(savedMessage({ markup: true, embedded: false })).toBe("Saved a copy with your highlights and notes");
-    expect(savedMessage({ markup: false, embedded: true })).toBe("Saved a copy with the recognized text");
-    expect(savedMessage({ markup: true, embedded: true })).toBe("Saved a copy with your highlights and notes and the recognized text");
+    expect(t(savedMessage({ markup: true, embedded: false }))).toBe("Cópia salva com seus realces e notas");
+    expect(t(savedMessage({ markup: false, embedded: true }))).toBe("Cópia salva com o texto reconhecido");
+    expect(t(savedMessage({ markup: true, embedded: true }))).toBe("Cópia salva com seus realces, suas notas e o texto reconhecido");
+  });
+
+  it("reports saved copies in the selected interface language", async () => {
+    await setLocale("en-US");
+    try {
+      expect(t(savedMessage({ markup: false, embedded: true }))).toBe("Saved a copy with the recognized text");
+    } finally { await setLocale("pt-BR"); }
   });
 
   it("says why the recognized text was left out", () => {
-    expect(savedMessage({ markup: false, embedded: false, problem: "protected" })).toBe("Download started. The recognized text can't be added to a protected file.");
-    expect(savedMessage({ markup: true, embedded: false, problem: "signature" })).toBe("Saved a copy with your highlights and notes. The recognized text was left out because this file has a signature field, and rewriting it could break the signature.");
-    expect(savedMessage({ markup: false, embedded: false, problem: "failed" })).toBe("Download started. Couldn't add the recognized text.");
+    expect(t(savedMessage({ markup: false, embedded: false, problem: "protected" }))).toBe("Download iniciado. Não é possível adicionar o texto reconhecido a um arquivo protegido.");
+    expect(t(savedMessage({ markup: true, embedded: false, problem: "signature" }))).toBe("Cópia salva com seus realces e notas. O texto reconhecido ficou de fora porque este arquivo tem um campo de assinatura. Regravar o PDF poderia invalidar a assinatura.");
+    expect(t(savedMessage({ markup: false, embedded: false, problem: "failed" }))).toBe("Download iniciado. Não foi possível adicionar o texto reconhecido.");
   });
 });
 
@@ -163,8 +171,18 @@ describe("copyWithText with real files", () => {
   }
 
   it("adds the text to an ordinary file", async () => {
-    const copy = await copyWithText(await realSession(await blank()), await blank());
-    expect(copy.embedded).toBe(true);
+    const bytes = await blank();
+    const session = await realSession(bytes);
+    session.pages.set(1, [{ ...word, str: "informação" }]);
+    try {
+      const copy = await copyWithText(session, bytes);
+      expect(copy.embedded).toBe(true);
+      const reopened = await openPdf(copy.bytes);
+      try {
+        const text = await (await reopened.getPage(1)).getTextContent();
+        expect(text.items).toEqual(expect.arrayContaining([expect.objectContaining({ str: "informação" })]));
+      } finally { await reopened.loadingTask.destroy(); }
+    } finally { await session.pdf.loadingTask.destroy(); }
   });
 
   it("adds it to a form that has fields but no signature", async () => {

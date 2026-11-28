@@ -81,8 +81,8 @@ $$`);
     }
     const html = render("See (p. 2), then [(p. 3)](https://example.test/paper.pdf).");
     assert.equal(pageRefCount(html), 1);
-    assert.match(html, /Go to page 2/);
-    assert.doesNotMatch(html, /Go to page 3|<a\b/);
+    assert.match(html, /Ir para a página 2/);
+    assert.doesNotMatch(html, /Ir para a página 3|<a\b/);
   });
 
   check("math-like dollar syntax in URLs and link destinations stays unchanged", () => {
@@ -198,8 +198,12 @@ $$`);
 
 \(\text{(p. 7)}\) and ` + "`(p. 8)`");
     assert.equal(pageRefCount(html), 2);
-    assert.match(html, /Go to page 4/);
-    assert.match(html, /Go to page 2/);
+    assert.match(html, /Ir para a página 4/);
+    assert.match(html, /Ir para a página 2/);
+    const portuguese = render("Consulte (pág. 3) e (páginas 5–7).");
+    assert.equal(pageRefCount(portuguese), 2);
+    assert.match(portuguese, /Ir para a página 3/);
+    assert.match(portuguese, /Ir para a página 5/);
     assert.equal(mathCount(html), 1);
     assert.match(html, /<code>\(p\. 8\)<\/code>/);
   });

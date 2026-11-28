@@ -1,6 +1,7 @@
 // Word documents (.doc, .docx) are converted to PDF before Odisigner PDF opens them. The best converter on the computer
 // wins: Microsoft Word (Windows), then LibreOffice (any platform), then Odisigner PDF's own, which lays the text, tables,
 // and images out in a hidden window and prints them (.docx everywhere; .doc on macOS, through textutil).
+const { message } = require("./locale-format.mjs");
 const { app, BrowserWindow, session, utilityProcess } = require("electron");
 const { execFile } = require("node:child_process");
 const crypto = require("node:crypto");
@@ -221,7 +222,7 @@ async function convertDocument(file, log) {
         if (index) {
           const name = pdfName(staged.location.name, index);
           await rememberPdf(profile, staged, index, data).catch((error) => log(error.message));
-          return { name, data, note: `Saved ${name} next to ${original}.` };
+          return { name, data, note: message("Saved {name} next to {original}.", { name, original }) };
         }
       } catch (error) { log(error.message); }
     }

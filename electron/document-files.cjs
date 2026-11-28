@@ -8,15 +8,24 @@ const MAX_DOCUMENT_BYTES = 300 * 1024 * 1024;
 const MAX_HTML_BYTES = 48 * 1024 * 1024;
 const tooLarge = (limit = MAX_DOCUMENT_BYTES) => Object.assign(new Error("The file exceeds the size limit."),
   { userMessage: limit === MAX_DOCUMENT_BYTES ? "It's larger than 300 MB." : "It's too large to convert." });
-const changed = () => new Error("The file changed while it was being opened.");
+const fileError = message => Object.assign(new Error(message), { userMessage: message });
+const changed = () => fileError("The file changed while it was being opened.");
 const digest = (data) => crypto.createHash("sha256").update(data).digest("hex");
 const sameFile = (a, b) => a.dev === b.dev && a.ino === b.ino;
+
+// Workers report a message key. The native dialog or reader decides when to translate it.
+function documentFailureKey(error) {
+  if (error?.userMessage) return error.userMessage;
+  if (error?.code === "ENOENT") return "The file could not be found.";
+  if (error?.code === "EACCES" || error?.code === "EPERM") return "You don't have permission to read this file.";
+  return "The file could not be read.";
+}
 
 // Open once. O_NONBLOCK also covers a FIFO substituted between lstat and open on POSIX.
 async function withRegular(file, limit, use) {
   checkDiskPath(file);
   const before = await fsp.lstat(file, { bigint: true });
-  if (!before.isFile()) throw new Error("Choose a regular file.");
+  if (!before.isFile()) throw fileError("Choose a regular file.");
   const flags = fs.constants.O_RDONLY | (fs.constants.O_NONBLOCK ?? 0) | (fs.constants.O_NOFOLLOW ?? 0);
   const handle = await fsp.open(file, flags);
   try {
@@ -45,7 +54,7 @@ async function readRegular(file, limit = MAX_DOCUMENT_BYTES, expectedSize) {
 function checkDiskPath(file) {
   // UNC disk shares are supported. Device namespaces, named-pipe shares and alternate data streams aren't files.
   if (process.platform === "win32" && (/^\\\\(?:[?.]\\|[^\\]+\\(?:pipe|mailslot)\\)/i.test(file.replaceAll("/", "\\"))
-    || file.slice(2).includes(":"))) throw new Error("Choose a regular file.");
+    || file.slice(2).includes(":"))) throw fileError("Choose a regular file.");
 }
 
 async function stageWord(file, source, limit = MAX_DOCUMENT_BYTES) {
@@ -107,4 +116,4 @@ async function rememberPdf(profile, staged, index, data) {
   } finally { await fsp.rm(temp, { force: true }); }
 }
 
-module.exports = { MAX_DOCUMENT_BYTES, MAX_HTML_BYTES, checkDiskPath, tooLarge, readRegular, stageWord, sameFile, pdfName, cachedPdf, rememberPdf };
+module.exports = { MAX_DOCUMENT_BYTES, MAX_HTML_BYTES, checkDiskPath, tooLarge, readRegular, stageWord, sameFile, pdfName, cachedPdf, rememberPdf, documentFailureKey };

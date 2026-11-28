@@ -5,11 +5,12 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import assert from "node:assert/strict";
 import { electronPath } from "./electron-path.mjs";
-import { readerPage } from "./reader-page.mjs";
+import { englishTestProfile, readerPage } from "./reader-page.mjs";
 const root = path.resolve(import.meta.dirname, "..");
 const server = await createServer({ root, server: { host: "127.0.0.1", port: 0 } });
 await server.listen();
 const env = { ...process.env, ODISIGNER_DEV_URL: server.resolvedUrls.local[0], ODISIGNER_TEST_HIDDEN: "1", ODISIGNER_TEST_USER_DATA: mkdtempSync(path.join(tmpdir(), "odisigner-pdf-resolution-")) };
+englishTestProfile(env.ODISIGNER_TEST_USER_DATA);
 delete env.ELECTRON_RUN_AS_NODE;
 let app;
 try {

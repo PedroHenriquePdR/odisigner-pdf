@@ -62,8 +62,9 @@ test("an empty repository and a missing repository produce different results", a
 test("connection, permission and published artifact failures remain visible", async () => {
   const offline = Object.assign(new Error("Connection unavailable"), { code: "ENETUNREACH" });
   const metadata = Object.assign(new Error("Cannot find latest.yml"), { code: "ERR_UPDATER_CHANNEL_FILE_NOT_FOUND" });
-  for (const error of [offline, metadata]) {
-    assert.deepEqual(await updateCheckFailure(error, async () => Response.json([])), { state: "error", message: error.message });
+  for (const [error, message] of [[offline, "Check your network connection and try again."],
+    [metadata, "The release files or update information are missing or invalid."]]) {
+    assert.deepEqual(await updateCheckFailure(error, async () => Response.json([])), { state: "error", message });
   }
   assert.equal((await updateCheckFailure(invalidFeed, async () => new Response(null, { status: 403 }))).state, "error");
   assert.equal((await updateCheckFailure(invalidFeed, async () => Response.json([{ prerelease: false }]))).state, "error");

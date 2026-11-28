@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { electronPath } from "./electron-path.mjs";
-import { readerPage } from "./reader-page.mjs";
+import { englishTestProfile, readerPage } from "./reader-page.mjs";
 import { _electron as electron } from "playwright-core";
 import { createServer } from "vite";
 import prompts from "../electron/ai-prompt.cjs";
@@ -59,6 +59,7 @@ try {
   }
   const env = { ...process.env, TMPDIR: sandbox, TEMP: sandbox, TMP: sandbox, FOLIO_TEST_USER_DATA: upstreamProfile,
     ODISIGNER_DEV_URL: origin, ODISIGNER_TEST_HIDDEN: "1", ODISIGNER_TEST_USER_DATA: profile };
+  englishTestProfile(env.ODISIGNER_TEST_USER_DATA);
   delete env.ELECTRON_RUN_AS_NODE;
   app = await electron.launch({ executablePath: electronPath(env), env,
     args: [root, "--mute-audio", ...(process.platform === "linux" && process.getuid?.() === 0 ? ["--no-sandbox"] : [])] });

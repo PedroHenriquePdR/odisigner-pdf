@@ -5,6 +5,7 @@ O Odisigner PDF deriva do Folio, cujo aviso de copyright está preservado na lic
 | Componente | Licença | Origem |
 | --- | --- | --- |
 | [pdf.js](https://github.com/mozilla/pdf.js) (`pdfjs-dist`) | Apache-2.0 | Mozilla Foundation |
+| [Catálogo Fluent em português do Brasil do PDF.js 6.5.438](https://github.com/mozilla/pdf.js/blob/v6.5.438/l10n/pt-BR/viewer.ftl), incluído em `l10n/pt-BR.ftl` | MPL-2.0 | Comunidade de localização da Mozilla |
 | [DejaVu Sans](https://dejavu-fonts.github.io/), [fontkit](https://github.com/Hopding/fontkit) e [bidi-js](https://github.com/lojjic/bidi-js) (edição em árabe) | Licenças de fontes Bitstream Vera e Arev, bibliotecas MIT | Colaboradores de DejaVu, fontkit e bidi-js |
 | [EmbedPDF PDFium](https://github.com/embedpdf/embed-pdf-viewer/tree/main/packages/pdfium) e [pdf-lib](https://github.com/Hopding/pdf-lib) (edição de conteúdo) | Interfaces MIT, licenças do PDFium e dependências em `pdfjs/editor-licenses/` | Colaboradores de EmbedPDF, PDFium e pdf-lib |
 | [Tesseract.js](https://github.com/naptha/tesseract.js), seu núcleo WebAssembly e os [modelos de reconhecimento](https://github.com/naptha/tessdata) | Apache-2.0, avisos das dependências do worker em `ocr/worker.min.js.LICENSE.txt` | Colaboradores do Tesseract.js e do Tesseract OCR |
@@ -16,7 +17,7 @@ O Odisigner PDF deriva do Folio, cujo aviso de copyright está preservado na lic
 | CMaps do pdf.js | BSD-3-Clause | Adobe Systems Incorporated |
 | Perfil ICC do pdf.js | CC0-1.0 | |
 | [Tesseract OCR](https://github.com/tesseract-ocr/tesseract), por meio de [tesseract.js](https://github.com/naptha/tesseract.js) e `tesseract.js-core` | Apache-2.0 | Autores do Tesseract OCR e colaboradores do tesseract.js |
-| Dados de inglês do Tesseract (`@tesseract.js-data/eng`) | MIT para a integração, Apache-2.0 para o modelo `tessdata_best` | Colaboradores do tesseract.js e autores do Tesseract OCR |
+| Dados de português e inglês do Tesseract (`@tesseract.js-data/por` e `@tesseract.js-data/eng`) | MIT para a integração, Apache-2.0 para os modelos `tessdata_best` | Colaboradores do tesseract.js e autores do Tesseract OCR |
 | [pdf-lib](https://github.com/Hopding/pdf-lib) e dependências (`pako`, `@pdf-lib/standard-fonts`, `@pdf-lib/upng`, `tslib`) | MIT, Zlib, 0BSD | Colaboradores do pdf-lib, Nodeca (pako) e outros |
 | [React](https://react.dev) e React DOM | MIT | Meta Platforms, Inc. e afiliadas |
 | [react-markdown](https://github.com/remarkjs/react-markdown), [remark-math / rehype-katex](https://github.com/remarkjs/remark-math) e suas dependências de análise sintática do ecossistema unified | MIT e ISC | Colaboradores do unified |

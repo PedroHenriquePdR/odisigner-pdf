@@ -9,6 +9,7 @@ import { ScanLanguagePicker } from "./ScanLanguagePicker";
 import type { ScanLanguage } from "./scanLanguage";
 import { Icon } from "./icons";
 import { clearStoredData, countStoredData, onStoredDataCleared, type StoredCategory } from "./recent";
+import { locale, setLocale, t } from "./i18n";
 
 /** One place for every reader preference. */
 interface Props {
@@ -28,7 +29,7 @@ interface Props {
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="settings-section">
-      <h3>{title}</h3>
+      <h3>{t(title)}</h3>
       {children}
     </section>
   );
@@ -38,8 +39,8 @@ function Row({ label, hint, children }: { label: string; hint?: ReactNode; child
   return (
     <div className="settings-row">
       <div className="settings-label">
-        <span>{label}</span>
-        {hint && <small>{hint}</small>}
+        <span>{t(label)}</span>
+        {hint && <small>{typeof hint === "string" ? t(hint) : hint}</small>}
       </div>
       <div className="settings-control">{children}</div>
     </div>
@@ -52,7 +53,7 @@ function Switch({ checked, onChange, label, disabled }: { checked: boolean; onCh
       type="button"
       role="switch"
       aria-checked={checked}
-      aria-label={label}
+      aria-label={t(label)}
       disabled={disabled}
       className={`switch ${checked ? "on" : ""}`}
       onClick={() => onChange(!checked)}
@@ -64,10 +65,10 @@ function Switch({ checked, onChange, label, disabled }: { checked: boolean; onCh
 
 function Choice<T extends string>({ value, options, onChange, label }: { value: T; options: readonly { id: T; name: string }[]; onChange: (v: T) => void; label: string }) {
   return (
-    <div className="segmented small" role="radiogroup" aria-label={label}>
+    <div className="segmented small" role="radiogroup" aria-label={t(label)}>
       {options.map((o) => (
         <button key={o.id} role="radio" aria-checked={value === o.id} className={value === o.id ? "on" : ""} onClick={() => onChange(o.id)}>
-          {o.name}
+          {t(o.name)}
         </button>
       ))}
     </div>
@@ -123,28 +124,28 @@ function StoredData() {
     setOpen(event.currentTarget.open);
     if (!event.currentTarget.open) { setConfirm(null); setError(""); setCounts(null); }
   }}>
-    <summary ref={summary}><Icon name="chevronRight" size={15} />Stored data</summary>
+    <summary ref={summary}><Icon name="chevronRight" size={15} />{t("Stored data")}</summary>
     {open && <div className="stored-body">
-      <p className="stored-hint">Includes documents no longer in Recent.</p>
+      <p className="stored-hint">{t("Includes documents no longer in Recent.")}</p>
       {(["notes", "ai"] as const).map(kind => {
         const { label, action } = storedCategories[kind];
         const count = counts?.[kind];
-        return <Row key={kind} label={label} hint={count === undefined ? "…" : `${count} document${count === 1 ? "" : "s"}`}>
+        return <Row key={kind} label={label} hint={count === undefined ? "…" : t(count === 1 ? "{count} document" : "{count} documents", { count })}>
           <button className="btn ghost" disabled={!count || busy} onClick={event => {
             trigger.current = event.currentTarget;
             setError("");
             setConfirm(kind);
-          }}>{action}…</button>
+          }}>{t(action)}…</button>
         </Row>;
       })}
       {confirm && <div key={confirm} className="stored-confirm" role="alertdialog" aria-labelledby="stored-question" aria-describedby="stored-detail"
         onKeyDown={event => { if (event.key === "Escape") { event.stopPropagation(); if (!busy) cancel(); } }}>
-        <strong id="stored-question">{storedCategories[confirm].question}</strong>
-        <p id="stored-detail">{storedCategories[confirm].detail}</p>
-        <button className="btn ghost" autoFocus disabled={busy} onClick={cancel}>Cancel</button>
-        <button className="btn primary" disabled={busy} onClick={() => void clear(confirm)}>{storedCategories[confirm].action}</button>
+        <strong id="stored-question">{t(storedCategories[confirm].question)}</strong>
+        <p id="stored-detail">{t(storedCategories[confirm].detail)}</p>
+        <button className="btn ghost" autoFocus disabled={busy} onClick={cancel}>{t("Cancel")}</button>
+        <button className="btn primary" disabled={busy} onClick={() => void clear(confirm)}>{t(storedCategories[confirm].action)}</button>
       </div>}
-      {error && <p className="form-error" role="alert">{error}</p>}
+      {error && <p className="form-error" role="alert">{t(error)}</p>}
     </div>}
   </details>;
 }
@@ -192,14 +193,24 @@ export function SettingsDialog({ initialSection = "General", theme, onTheme, nig
   });
 
   return (
-    <Modal title="Settings" onClose={onClose}>
+    <Modal title={t("Settings")} onClose={onClose}>
       <div className="settings">
-        <nav className="settings-nav" aria-label="Settings sections">
+        <nav className="settings-nav" aria-label={t("Settings sections")}>
           {(["General", "Ask AI", "Storage"] as const).filter(name => name !== "Ask AI" || ai).map(name =>
             <button key={name} type="button" aria-current={section === name ? "page" : undefined}
-              onClick={() => { setSection(name); setError(null); }}>{name}</button>)}
+              onClick={() => { setSection(name); setError(null); }}>{t(name)}</button>)}
         </nav>
         {section === "General" && <><Section title="Appearance">
+          <Row label="Language">
+            <select className="ai-provider" aria-label={t("Language")} value={locale()} onChange={event => {
+              setError(null);
+              void setLocale(event.target.value === "en-US" ? "en-US" : "pt-BR")
+                .catch(() => setError("Couldn't save the language setting. Try again."));
+            }}>
+              <option value="pt-BR" lang="pt-BR">Português (Brasil)</option>
+              <option value="en-US" lang="en-US">English</option>
+            </select>
+          </Row>
           <Row label="Theme">
             <Choice label="Theme" value={theme === "dark" ? "dark" : "light"} onChange={onTheme}
               options={[{ id: "light", name: "Light" }, { id: "dark", name: "Dark" }]} />
@@ -213,7 +224,7 @@ export function SettingsDialog({ initialSection = "General", theme, onTheme, nig
           <Row label="Scroll one page at a time" hint="Turn a page with each mouse wheel click or trackpad swipe.">
             <Switch label="Scroll one page at a time" checked={wheelPaging} onChange={onWheelPaging} />
           </Row>
-          <Row label="Scan languages" hint="Download languages once to recognize scans offline.">
+          <Row label="Scan languages" hint="Portuguese and English are included. Download other languages once to recognize scans offline.">
             <ScanLanguagePicker value={scanLanguages} onChange={onScanLanguages} />
           </Row>
         </Section>
@@ -223,19 +234,19 @@ export function SettingsDialog({ initialSection = "General", theme, onTheme, nig
         {ai && section === "Ask AI" && (
           <section className="settings-section">
             <Row label="Provider">
-              <select aria-label="Ask AI provider" className="ai-provider" value={provider} onChange={event => {
+              <select aria-label={t("Ask AI provider")} className="ai-provider" value={provider} onChange={event => {
                 const next = event.target.value as AiProvider;
                 setProvider(next); setError(null); saveAiPreference("odisigner-pdf:ai-provider", next);
-              }}>{Object.entries(PROVIDERS).map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select>
+              }}>{Object.entries(PROVIDERS).map(([id, name]) => <option key={id} value={id}>{t(name)}</option>)}</select>
             </Row>
             {provider === "chatgpt" && <Row
               label="ChatGPT"
               hint={!aiStatus ? "Checking…" : aiStatus.chatgpt.connected
-                ? <>Signed in{aiStatus.chatgpt.email ? ` as ${aiStatus.chatgpt.email}` : ""}. Uses your ChatGPT plan · <a href={USAGE_URL} target="_blank" rel="noreferrer">Manage usage</a></>
+                ? <>{aiStatus.chatgpt.email ? t("Signed in as {email}.", { email: aiStatus.chatgpt.email }) : t("Signed in.")} {t("Uses your ChatGPT plan")} · <a href={USAGE_URL} target="_blank" rel="noreferrer">{t("Manage usage")}</a></>
                 : "Use your ChatGPT plan (Go, Plus, or Pro). No API key needed."}
             >
               {aiStatus?.chatgpt.connected ? (
-                <button className="btn ghost" onClick={async () => setAiStatus({ ...aiStatus, chatgpt: await ai!.signOutChatGPT() })}>Sign out</button>
+                <button className="btn ghost" onClick={async () => setAiStatus({ ...aiStatus, chatgpt: await ai!.signOutChatGPT() })}>{t("Sign out")}</button>
               ) : (
                 <button className="btn primary" disabled={!aiStatus} onClick={async () => {
                   setSigningIn(true);
@@ -244,23 +255,23 @@ export function SettingsDialog({ initialSection = "General", theme, onTheme, nig
                   setSigningIn(false);
                   setError(result.error);
                   setAiStatus(result.status);
-                }}>{signingIn ? "Open the sign-in page again" : "Continue with ChatGPT"}</button>
+                }}>{t(signingIn ? "Open the sign-in page again" : "Continue with ChatGPT")}</button>
               )}
             </Row>}
             {provider === "claude" && <Row
               label="Claude"
               hint={!aiStatus ? "Checking…" : !aiStatus.claude.installed
-                ? <>Uses your Claude subscription through <a href={CLAUDE_CODE_URL} target="_blank" rel="noreferrer">Claude Code</a>. Install it and sign in once.</>
+                ? <>{t("Uses your Claude subscription through")} <a href={CLAUDE_CODE_URL} target="_blank" rel="noreferrer">Claude Code</a>. {t("Install it and sign in once.")}</>
                 : aiStatus.claude.loggedIn
-                  ? `Claude Code ${aiStatus.claude.version ?? ""} is signed in${aiStatus.claude.subscription ? " with your Claude subscription" : ""}.`
+                  ? t(aiStatus.claude.subscription ? "{claude} is signed in with your Claude subscription." : "{claude} is signed in.", { claude: `Claude Code ${aiStatus.claude.version ?? ""}`.trim() })
                   : "Claude Code is installed but not signed in. Run claude in a terminal and sign in."}
             >
-              <button className="btn ghost" disabled={!aiStatus} onClick={async () => setAiStatus({ ...aiStatus!, claude: await ai!.recheckClaude() })}>Check again</button>
+              <button className="btn ghost" disabled={!aiStatus} onClick={async () => setAiStatus({ ...aiStatus!, claude: await ai!.recheckClaude() })}>{t("Check again")}</button>
             </Row>}
             {provider === "openrouter" && (aiStatus ? <OpenRouterSettings ai={ai} configured={!!aiStatus.openrouter?.configured}
-              onConfigured={configured => setAiStatus({ ...aiStatus, openrouter: { configured } })} /> : <p className="settings-hint">Checking connection…</p>)}
+              onConfigured={configured => setAiStatus({ ...aiStatus, openrouter: { configured } })} /> : <p className="settings-hint">{t("Checking connection…")}</p>)}
             {provider === "custom" && (aiStatus ? <CustomEndpointSettings ai={ai} status={aiStatus.custom}
-              onStatus={custom => setAiStatus({ ...aiStatus, custom })} /> : <p className="settings-hint">Checking connection…</p>)}
+              onStatus={custom => setAiStatus({ ...aiStatus, custom })} /> : <p className="settings-hint">{t("Checking connection…")}</p>)}
           </section>
         )}
 
@@ -269,7 +280,7 @@ export function SettingsDialog({ initialSection = "General", theme, onTheme, nig
             <button className="btn ghost" onClick={async () => {
               try { await clearRecognizedText(); setOcrCleared(true); setError(null); }
               catch { setError("Couldn't clear saved recognized text. Please try again."); }
-            }}>Clear saved text</button>
+            }}>{t("Clear saved text")}</button>
           </Row>
         </Section>
 
@@ -280,7 +291,7 @@ export function SettingsDialog({ initialSection = "General", theme, onTheme, nig
             <button className="btn ghost" disabled={!savedSignature} onClick={() => {
               try { localStorage.removeItem("odisigner-pdf:signature"); setSavedSignature(false); }
               catch { setError("Couldn't forget the signature. Please try again."); }
-            }}>Forget</button>
+            }}>{t("Forget")}</button>
           </Row>
         </Section></>}
 
@@ -301,11 +312,11 @@ export function SettingsDialog({ initialSection = "General", theme, onTheme, nig
                 }} />
               </Row>
             )}
-            <Row label={`Odisigner PDF ${info?.version ?? ""}`.trim()} hint={updateSummary(status) || (status.checkedAt ? `Last checked ${new Date(status.checkedAt).toLocaleString()}` : undefined)}>
+            <Row label={`Odisigner PDF ${info?.version ?? ""}`.trim()} hint={updateSummary(status) || (status.checkedAt ? t("Last checked {date}", { date: new Date(status.checkedAt).toLocaleString(locale()) }) : undefined)}>
               {updatable ? (
                 <button className="btn ghost" disabled={status.state === "checking" || status.state === "downloading"}
                   onClick={() => status.state === "ready" ? desktop.installUpdate() : status.state === "available" ? void desktop.openDownload() : desktop.checkForUpdates()}>
-                  {status.state === "ready" ? "Restart and update" : status.state === "available" ? `Download ${status.version}` : "Check for updates"}
+                  {status.state === "ready" ? t("Restart and update") : status.state === "available" ? t("Download {version}", { version: status.version ?? "" }) : t("Check for updates")}
                 </button>
               ) : null}
             </Row>
@@ -314,11 +325,11 @@ export function SettingsDialog({ initialSection = "General", theme, onTheme, nig
 
         {section === "General" && <Section title="About">
           <Row label="What's new" hint="Odisigner PDF changes and release notes from the original Folio project.">
-            <button className="btn ghost" onClick={onOpenChangelog}>View changelog</button>
+            <button className="btn ghost" onClick={onOpenChangelog}>{t("View changelog")}</button>
           </Row>
         </Section>}
 
-        {error && <p className="form-error">{error}</p>}
+        {error && <p className="form-error">{t(error)}</p>}
       </div>
     </Modal>
   );

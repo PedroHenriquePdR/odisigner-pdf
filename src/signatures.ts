@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { AnnotationEditorType } from "pdfjs-dist";
 import type { PDFDocumentProxy } from "./pdf";
 import type { PDFViewer } from "./viewer";
@@ -19,7 +20,7 @@ export function detectSignatureTargets(pdf: PDFDocumentProxy, pageNumber: number
       const fields: SignatureTarget[] = annotations.filter(annotation => annotation.subtype === "Widget"
         && annotation.fieldType === "Sig" && !annotation.fieldValue && !(annotation.fieldFlags & 1)
         && !(annotation.annotationFlags & 35) && annotation.rect.length === 4 && annotation.rect.every(Number.isFinite))
-        .map((annotation): SignatureTarget => ({ id: annotation.id, label: annotation.alternativeText || annotation.fieldName || "Signature field",
+        .map((annotation): SignatureTarget => ({ id: annotation.id, label: annotation.alternativeText || annotation.fieldName || "",
           rect: [Math.max(page.view[0], annotation.rect[0]), Math.max(page.view[1], annotation.rect[1]),
             Math.min(page.view[2], annotation.rect[2]), Math.min(page.view[3], annotation.rect[3])], kind: "field" }))
         .filter(target => target.rect[2] - target.rect[0] > 4 && target.rect[3] - target.rect[1] > 4);
@@ -32,7 +33,7 @@ export function detectSignatureTargets(pdf: PDFDocumentProxy, pageNumber: number
         const [left, bottom, right, top] = page.view;
         const positionX = Math.max(left, Math.min(item.transform[4], right - Math.min(180, right - left)));
         const positionY = Math.max(bottom, Math.min(item.transform[5] + Math.max(item.height, 10) + 3, top - 42));
-        return [{ id: "label-" + index, label: item.str.trim().slice(0, 80) + " (suggested)",
+        return [{ id: "label-" + index, label: item.str.trim().slice(0, 80),
           rect: [positionX, positionY, Math.min(right, positionX + 180), Math.min(top, positionY + 42)], kind: "label" }];
       }).slice(0, 12);
     })();
@@ -70,7 +71,7 @@ export async function placeSignature(viewer: PDFViewer, pdf: PDFDocumentProxy, p
     const localRect = rect.map((coordinate, index) => coordinate - (index % 2 === 0 ? pageX : pageY));
     const editor = await layer.deserialize({ annotationType: AnnotationEditorType.STAMP, pageIndex: pageNumber - 1,
       rect: localRect, rotation: 0, bitmapUrl: signature.url, isSvg: false,
-      accessibilityData: { decorative: false, altText: "Handwritten signature" } });
+      accessibilityData: { decorative: false, altText: t("Handwritten signature") } });
     if (!editor || viewer.pdfDocument !== pdf) throw new Error("Couldn't add the signature to this document.");
     layer.add(editor);
     for (let attempt = 0; attempt < 120; attempt++) {

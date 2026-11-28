@@ -4,10 +4,11 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import assert from "node:assert/strict";
 import { electronPath } from "./electron-path.mjs";
-import { readerPage } from "./reader-page.mjs";
+import { englishTestProfile, readerPage } from "./reader-page.mjs";
 const root = path.resolve(import.meta.dirname, "..");
 const shots = path.join(root, "release", "smoke-print"); mkdirSync(shots, { recursive: true });
 const env = { ...process.env, ODISIGNER_TEST_USER_DATA: mkdtempSync(path.join(tmpdir(), "odisigner-pdf-print-test-")), ODISIGNER_TEST_HIDDEN: "1" };
+englishTestProfile(env.ODISIGNER_TEST_USER_DATA);
 delete env.ELECTRON_RUN_AS_NODE;
 const app = await electron.launch({ executablePath: electronPath(env), args: [root, "--mute-audio"], env, timeout: 60000 });
 try {

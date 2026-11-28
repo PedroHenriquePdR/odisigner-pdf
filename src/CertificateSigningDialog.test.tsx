@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { degrees, PDFDocument, PDFName, PDFNumber, PDFString } from "pdf-lib";
 import { getDocument, type PDFDocumentProxy, type RenderTask } from "pdfjs-dist/legacy/build/pdf.mjs";
+import { setLocale } from "./i18n";
 import { CertificateSigningDialog } from "./CertificateSigningDialog";
 import { loadPdf } from "./pdf";
 vi.mock("./pdf", () => ({ loadPdf: vi.fn() }));
@@ -15,6 +16,7 @@ const other = { ...cert, id: "cd".repeat(32), holder: "MARIA:12345678909", stamp
 let pdf: PDFDocumentProxy;
 let original: Uint8Array<ArrayBufferLike>;
 beforeAll(async () => {
+  await setLocale("en-US");
   const document = await PDFDocument.create();
   for (const angle of [0, 90, 180, 270, 90]) {
     const page = document.addPage([520, 740]);

@@ -6,6 +6,7 @@ import { clearRecent, listRecent, saveRecent } from "./recent";
 import { activeDocument, setActiveDocument } from "./session";
 import { readSignature } from "./signatures";
 import { installedScanLanguages, OCR_CACHE_PATH } from "./scanLanguagePacks";
+import { scanLanguagesFrom } from "./scanLanguage";
 import catalog from "../electron/ocr-models.json";
 
 vi.mock("pdfjs-dist", () => ({ AnnotationEditorType: {} }));
@@ -47,5 +48,12 @@ it("recognizes only its own downloaded language packs in Tesseract's shared cach
   const cache = createStore("keyval-store", "keyval");
   await set(catalog.baseUrl + "spa.traineddata", new Uint8Array([1]), cache);
   await set(OCR_CACHE_PATH + "/deu.traineddata", new Uint8Array([2]), cache);
-  expect(await installedScanLanguages()).toEqual(new Set(["eng", "deu"]));
+  expect(await installedScanLanguages()).toEqual(new Set(["por", "eng", "deu"]));
+});
+
+it("defaults OCR to Portuguese and preserves previous choices and language order", () => {
+  expect(scanLanguagesFrom(null)).toEqual(["por"]);
+  expect(scanLanguagesFrom("unknown")).toEqual(["por"]);
+  expect(scanLanguagesFrom("eng")).toEqual(["eng"]);
+  expect(scanLanguagesFrom("spa+eng+unknown+spa")).toEqual(["spa", "eng"]);
 });

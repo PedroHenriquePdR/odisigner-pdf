@@ -1,15 +1,23 @@
-import { SCAN_LANGUAGES, type ScanLanguage } from "./scanLanguage";
+import { DEFAULT_SCAN_LANGUAGE, isBundledScanLanguage, SCAN_LANGUAGES, type ScanLanguage } from "./scanLanguage";
 import { installedScanLanguages, OCR_CACHE_PATH } from "./scanLanguagePacks";
-export class MissingScanPack extends Error {}
 import type { Worker as OcrWorker } from "tesseract.js";
+import { t } from "./i18n";
+
+export class MissingScanPack extends Error {
+  constructor(readonly language: string) {
+    super();
+    this.message = this.localizedMessage();
+  }
+  localizedMessage() { return t("Download the {language} pack in Settings to read this scan.", { language: t(this.language) }); }
+}
 
 /** Start Tesseract and own the browser worker even if initialization never resolves. */
-export async function startOcrWorker(signal: AbortSignal, languages: ScanLanguage[] = ["eng"]): Promise<OcrWorker> {
-  if (languages.some(code => code !== "eng")) {
+export async function startOcrWorker(signal: AbortSignal, languages: ScanLanguage[] = [DEFAULT_SCAN_LANGUAGE]): Promise<OcrWorker> {
+  if (languages.some(code => !isBundledScanLanguage(code))) {
     const installed = await installedScanLanguages();
     signal.throwIfAborted();
     const missing = SCAN_LANGUAGES.find(({ id }) => languages.includes(id) && !installed.has(id));
-    if (missing) throw new MissingScanPack(`Download the ${missing.name} pack in Settings to read this scan.`);
+    if (missing) throw new MissingScanPack(missing.name);
   }
   const { createWorker, OEM, PSM } = await import("tesseract.js");
   signal.throwIfAborted();

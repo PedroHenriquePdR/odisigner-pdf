@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { useRef, useState } from "react";
 import { saveAiPreference } from "./ai";
 import { ModelPicker } from "./OpenRouterSettings";
@@ -29,28 +30,26 @@ export function CustomEndpointSettings({ ai, status, onStatus }: { ai: FolioAi; 
     finally { setBusy(false); }
   };
   return <div className="router-settings">
-    <p className="settings-hint">Use any server that accepts OpenAI-style Chat Completions: a provider's API, a company gateway, or a model running on
-      this computer. Addresses must use https, except on this computer or your local network, where Odisigner PDF asks first. When you ask, that
-      server receives the text you ask about and the conversation. Its own terms and billing apply.</p>
+    <p className="settings-hint">{t("Use any server that accepts OpenAI-style Chat Completions: a provider's API, a company gateway, or a model running on this computer. Addresses must use https, except on this computer or your local network, where Odisigner PDF asks first. When you ask, that server receives the text you ask about and the conversation. Its own terms and billing apply.")}</p>
     {status.configured && !editing ? <div className="settings-row">
-      <div className="settings-label"><span>Endpoint</span><small title={status.baseUrl}>{status.baseUrl}{status.hasKey ? " · key stored securely on this device" : ""}</small></div>
-      <button className="link small" disabled={busy} onClick={() => { setEditing(true); setNotice(""); setError(""); }}>Change endpoint</button>
-      <button className="btn ghost" disabled={busy} onClick={() => void act("check")}>{busy ? "Checking…" : "Check connection"}</button>
+      <div className="settings-label"><span>{t("Endpoint")}</span><small title={status.baseUrl}>{status.baseUrl}{status.hasKey && <> · {t("key stored securely on this device")}</>}</small></div>
+      <button className="link small" disabled={busy} onClick={() => { setEditing(true); setNotice(""); setError(""); }}>{t("Change endpoint")}</button>
+      <button className="btn ghost" disabled={busy} onClick={() => void act("check")}>{t(busy ? "Checking…" : "Check connection")}</button>
     </div> : <form className="router-key" onSubmit={event => { event.preventDefault(); void act("save"); }}>
-      <label htmlFor="endpoint-url">Base URL</label>
+      <label htmlFor="endpoint-url">{t("Base URL")}</label>
       <input ref={address} id="endpoint-url" type="url" autoComplete="off" spellCheck={false} maxLength={512} required disabled={busy}
         placeholder="https://api.example.com/v1" defaultValue={status.baseUrl} />
-      <label htmlFor="endpoint-key">API key (optional)</label>
+      <label htmlFor="endpoint-key">{t("API key (optional)")}</label>
       <div><input ref={key} id="endpoint-key" type="password" autoComplete="off" spellCheck={false} maxLength={1024} disabled={busy}
-        placeholder={status.hasKey ? "Enter the key again to keep using it" : "Leave empty if the server doesn't need one"} />
-        <button className="btn primary" disabled={busy}>{busy ? "Checking…" : "Connect"}</button></div>
+        placeholder={t(status.hasKey ? "Enter the key again to keep using it" : "Leave empty if the server doesn't need one")} />
+        <button className="btn primary" disabled={busy}>{t(busy ? "Checking…" : "Connect")}</button></div>
       {status.configured && <div className="router-key-actions">
-        <button type="button" className="link small" disabled={busy} onClick={() => { setEditing(false); setError(""); }}>Cancel</button>
-        <button type="button" className="link small" disabled={busy} onClick={() => void act("remove")}>Remove endpoint</button>
+        <button type="button" className="link small" disabled={busy} onClick={() => { setEditing(false); setError(""); }}>{t("Cancel")}</button>
+        <button type="button" className="link small" disabled={busy} onClick={() => void act("remove")}>{t("Remove endpoint")}</button>
       </div>}
     </form>}
-    {notice && <p role="status" className="settings-hint">{notice}</p>}
-    {error && <p role="alert" className="form-error">{error}</p>}
+    {notice && <p role="status" className="settings-hint">{t(notice)}</p>}
+    {error && <p role="alert" className="form-error">{t(error)}</p>}
     {status.configured && <ModelPicker key={status.baseUrl} storageKey="odisigner-pdf:ai-model:custom" load={ai.customModels}
       validId={id => MODEL_ID.test(id)} idExample="llama3.1:8b" />}
   </div>;

@@ -12,10 +12,10 @@ O Odisigner PDF para desktop usa um A1 ICP-Brasil já instalado para gerar uma c
 
 ## Como assinar
 
-1. Abra um PDF no Odisigner PDF para desktop e escolha **More → Sign with a certificate**.
+1. Abra um PDF no Odisigner PDF para desktop e escolha **Mais → Assinar com certificado**.
 2. Se o banco NSS pedir a senha, informe a senha desse banco. Selecione o certificado pelo titular, emissor e vencimento.
-3. Se aparecer **Signature field**, escolha o campo reservado ao seu papel no documento. A lista informa o nome e a página. Para criar um campo próprio, escolha **Create a new signature field** quando essa opção estiver disponível. Em um campo reservado, o selo ocupa a posição definida pelo autor do PDF. Em um campo novo, escolha a página e clique na prévia para posicioná-lo. Para assinar sem acrescentar um selo, desmarque **Add a visible stamp**.
-4. Clique em **Sign copy**. Confira o documento e o certificado na confirmação do sistema. Ela mostra a página escolhida ou informa que a assinatura ficará sem selo. Ao confirmar, o Odisigner PDF gera uma cópia com o sufixo `(signed).pdf`.
+3. Se aparecer **Campo de assinatura**, escolha o campo reservado ao seu papel no documento. A lista informa o nome e a página. Para criar um campo próprio, escolha **Criar um campo de assinatura** quando essa opção estiver disponível. Em um campo reservado, o selo ocupa a posição definida pelo autor do PDF. Em um campo novo, escolha a página e clique na prévia para posicioná-lo. Para assinar sem acrescentar um selo, desmarque **Adicionar um selo visível**.
+4. Clique em **Assinar cópia**. Confira o documento e o certificado na confirmação do sistema. Ela mostra a página escolhida ou informa que a assinatura ficará sem selo. Ao confirmar, o Odisigner PDF gera uma cópia com o sufixo `(assinado).pdf`.
 
 O selo de um campo criado pelo Odisigner aparece no PDF e na impressão. Em um campo reservado, a impressão segue a configuração definida pelo autor. O selo exibe o nome do titular e o horário da assinatura com o fuso. Se o A1 identificar o documento do titular de forma inequívoca, o selo também exibirá o CPF completo da pessoa física ou o CNPJ completo da empresa. Esse dado ficará visível para quem receber a cópia. A aparência faz parte do conteúdo protegido pela assinatura digital. Se a fonte do selo não contiver um caractere do nome, o Odisigner PDF permite prosseguir com a opção de assinatura sem selo.
 
@@ -27,7 +27,7 @@ Se houver edições locais pendentes, o diálogo pedirá sua confirmação para 
 
 O autor pode certificar o PDF e limitar as alterações posteriores. Quando a certificação permite outras assinaturas, o Odisigner oferece os campos compatíveis e, quando permitido, um novo campo invisível. Se a aparência do campo precisar ser preservada ou a área disponível for pequena demais para o selo, é possível assiná-lo sem acrescentar a marca. Quando a certificação proíbe qualquer alteração, solicite ao remetente uma versão que admita outras assinaturas.
 
-O assinador informa quando encontra uma revisão inconsistente ou um requisito de assinatura que não consegue cumprir. Documentos criptografados, PDF/A-1 e formulários XFA continuam fora do fluxo. Para assinar pela primeira vez um documento cujo conteúdo você editou ou cujas páginas reorganizou, use **Save a copy** e reabra a cópia.
+O assinador informa quando encontra uma revisão inconsistente ou um requisito de assinatura que não consegue cumprir. Documentos criptografados, PDF/A-1 e formulários XFA continuam fora do fluxo. Para assinar pela primeira vez um documento cujo conteúdo você editou ou cujas páginas reorganizou, use **Salvar uma cópia** e reabra a cópia.
 
 Uma primeira assinatura feita pelo Odisigner permite outras assinaturas. Se o documento já tiver campos reservados, os próximos titulares poderão escolhê-los. Em um PDF assinado pelo Odisigner sem campos livres, o próximo titular poderá acrescentar sua assinatura sem selo.
 

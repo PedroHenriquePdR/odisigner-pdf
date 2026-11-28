@@ -69,7 +69,7 @@ try {
     args: [root, "--mute-audio", "--ignore-certificate-errors-spki-list=" + spki,
       ...(process.platform === "linux" && process.getuid?.() === 0 ? ["--no-sandbox"] : [])] });
   const page = readerPage(await app.firstWindow());
-  await page.getByRole("button", { name: /Try a sample/ }).waitFor();
+  await page.locator(".welcome .dropzone").waitFor();
   assert.equal(await page.evaluate(() => location.origin), "app://odisigner-pdf");
   await app.evaluate(({ app, dialog }, authority) => {
     dialog.showMessageBox = async () => ({ response: 0 });

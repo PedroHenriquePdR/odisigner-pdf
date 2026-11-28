@@ -210,7 +210,10 @@ describe("language-aware recognized text", () => {
     await tx("readwrite", s => s.put({ id: "doc#1", items: [{ str: "legacy English" }] }), OCR);
     await saveOcrPage("doc", 1, [{ str: "Deutsch" }], undefined, ["deu"]);
     await saveOcrPage("doc", 1, [{ str: "mixed" }], undefined, ["eng", "deu"]);
-    expect((await getOcrPages("doc")).get(1)).toEqual([{ str: "legacy English" }]);
+    expect(await getOcrPages("doc")).toEqual(new Map());
+    await saveOcrPage("doc", 1, [{ str: "ação" }]);
+    expect((await getOcrPages("doc", ["por"])).get(1)).toEqual([{ str: "ação" }]);
+    expect((await getOcrPages("doc", ["eng"])).get(1)).toEqual([{ str: "legacy English" }]);
     expect((await getOcrPages("doc", ["deu"])).get(1)).toEqual([{ str: "Deutsch" }]);
     expect((await getOcrPages("doc", ["eng", "deu"])).get(1)).toEqual([{ str: "mixed" }]);
     expect((await getOcrPages("doc", ["spa"])).size).toBe(0);
@@ -218,10 +221,12 @@ describe("language-aware recognized text", () => {
 
   it("removes every language when a recent document is removed", async () => {
     const { saveOcrPage, getOcrPages, removeRecent } = await freshStore();
-    await saveOcrPage("doc", 1, [{ str: "English" }]);
+    await saveOcrPage("doc", 1, [{ str: "Português" }]);
+    await saveOcrPage("doc", 1, [{ str: "English" }], undefined, ["eng"]);
     await saveOcrPage("doc", 1, [{ str: "Deutsch" }], undefined, ["deu"]);
     await removeRecent("doc");
     expect((await getOcrPages("doc")).size).toBe(0);
+    expect((await getOcrPages("doc", ["eng"])).size).toBe(0);
     expect((await getOcrPages("doc", ["deu"])).size).toBe(0);
   });
 

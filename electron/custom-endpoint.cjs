@@ -6,6 +6,7 @@
 // connects to a local address, requests can only reach the local addresses the person approved, and a
 // plain http address never reaches a public one (ai.cjs passes a fetch that runs through network.cjs's
 // guarded session).
+const { t } = require("./locale.cjs");
 const fs = require("node:fs");
 const { chatRequest } = require("./ai-prompt.cjs");
 const { providerError, readAnswer, secureStorageAvailable, serial } = require("./chat-completions.cjs");
@@ -14,7 +15,6 @@ const CONFIG_FILE = "custom-endpoint.json";
 const LEGACY_KEY_FILE = "custom-endpoint-key.bin";
 const validModel = (id) => typeof id === "string" && /^[\x21-\x7e]{1,256}$/.test(id);
 const validKey = (key) => /^[\x21-\x7e]{1,1024}$/.test(key);
-const HTTPS_ONLY = "Use an https:// address. Plain http works only for this computer or your local network.";
 
 /** The address as Odisigner PDF stores it, or null. Whether plain http is allowed depends on where it resolves. */
 function endpointAddress(input) {
@@ -57,13 +57,13 @@ function createCustomEndpoint({ fetch, resolve, confirmLocal, safeStorage, file,
 
   async function connection() {
     const saved = config();
-    if (!saved) throw new Error("Connect a custom endpoint in Settings.");
+    if (!saved) throw new Error(t("Connect a custom endpoint in Settings."));
     if (!saved.hasKey) return { baseUrl: saved.baseUrl, key: "", local: saved.local };
     try {
       const bytes = saved.encryptedKey === undefined ? fs.readFileSync(file(LEGACY_KEY_FILE)) : Buffer.from(saved.encryptedKey, "base64");
       const { result } = await safeStorage.decryptStringAsync(bytes);
       return { baseUrl: saved.baseUrl, key: result, local: saved.local };
-    } catch { throw new Error("Couldn't unlock the endpoint's key. Unlock your system key store or enter the key again in Settings."); }
+    } catch { throw new Error(t("Couldn't unlock the endpoint's key. Unlock your system key store or enter the key again in Settings.")); }
   }
 
   async function request({ baseUrl, key, local }, endpoint, options = {}) {
@@ -76,18 +76,18 @@ function createCustomEndpoint({ fetch, resolve, confirmLocal, safeStorage, file,
     } catch (error) {
       if (options.signal?.aborted) throw error;
       if (error?.code === "local_refused") {
-        throw new Error(`${nameOf(baseUrl)} now leads to an address on this computer or your network that you haven't approved. Connect it again in Settings.`);
+        throw new Error(t("{name} now leads to an address on this computer or your network that you haven't approved. Connect it again in Settings.", { name: nameOf(baseUrl) }));
       }
       if (error?.code === "public_refused") {
-        throw new Error(`${nameOf(baseUrl)} now leads to an address outside this computer and your local network, so Odisigner PDF sent nothing over plain http. Check your network, or use an https:// address.`);
+        throw new Error(t("{name} now leads to an address outside this computer and your local network, so Odisigner PDF sent nothing over plain http. Check your network, or use an https:// address.", { name: nameOf(baseUrl) }));
       }
-      throw new Error(`Couldn't reach ${nameOf(baseUrl)}. Check the address and your connection, and that the server is running.`);
+      throw new Error(t("Couldn't reach {name}. Check the address and your connection, and that the server is running.", { name: nameOf(baseUrl) }));
     }
   }
   async function failure(name, response) {
     const body = await response.json().catch(() => ({}));
     // A 404 without an API error usually means the base URL is wrong, not the model (for example a missing /v1).
-    if (response.status === 404 && !body?.error) return new Error(`${name} has no Chat Completions API at this address. Check the base URL in Settings; many end in /v1.`);
+    if (response.status === 404 && !body?.error) return new Error(t("{name} has no Chat Completions API at this address. Check the base URL in Settings; many end in /v1.", { name }));
     return providerError(name, response.status, body?.error ?? {});
   }
 
@@ -110,16 +110,16 @@ function createCustomEndpoint({ fetch, resolve, confirmLocal, safeStorage, file,
     check: async () => { await listModels(await connection()); },
     save: (input) => change(async () => {
       const baseUrl = endpointAddress(input?.baseUrl);
-      if (!baseUrl) throw new Error("Enter the endpoint's address, such as https://api.example.com/v1.");
+      if (!baseUrl) throw new Error(t("Enter the endpoint's address, such as https://api.example.com/v1."));
       const key = typeof input?.key === "string" ? input.key.trim() : "";
-      if (key && !validKey(key)) throw new Error("Enter a valid API key, or leave it empty if the server doesn't need one.");
-      if (key && !(await secureStorageAvailable(safeStorage))) throw new Error("Unlock or enable your system key store to save an API key.");
+      if (key && !validKey(key)) throw new Error(t("Enter a valid API key, or leave it empty if the server doesn't need one."));
+      if (key && !(await secureStorageAvailable(safeStorage))) throw new Error(t("Unlock or enable your system key store to save an API key."));
       const url = new URL(baseUrl);
       let destination;
-      try { destination = await resolve(url); } catch { throw new Error(`Couldn't find ${url.host}. Check the address.`); }
-      if (url.protocol === "http:" && !destination.allLocal) throw new Error(HTTPS_ONLY);
+      try { destination = await resolve(url); } catch { throw new Error(t("Couldn't find {host}. Check the address.", { host: url.host })); }
+      if (url.protocol === "http:" && !destination.allLocal) throw new Error(t("Use an https:// address. Plain http works only for this computer or your local network."));
       // Nothing is sent to a local address until the person agrees, in the same prompt Odisigner PDF uses for links.
-      if (destination.local && !(await confirmLocal(url, destination.addresses))) throw new Error(`Odisigner PDF didn't connect to ${url.host}.`);
+      if (destination.local && !(await confirmLocal(url, destination.addresses))) throw new Error(t("Odisigner PDF didn't connect to {host}.", { host: url.host }));
       const local = destination.local ? { origin: destination.origin, addresses: destination.addresses } : null;
       await listModels({ baseUrl, key, local });
       // One atomic rename keeps the key paired with its destination even if Odisigner PDF exits during the save.
@@ -127,7 +127,7 @@ function createCustomEndpoint({ fetch, resolve, confirmLocal, safeStorage, file,
         const encryptedKey = key ? (await safeStorage.encryptStringAsync(key)).toString("base64") : null;
         writeAtomic(CONFIG_FILE, JSON.stringify({ baseUrl, encryptedKey, local }));
       } catch {
-        throw new Error("Couldn't save the endpoint securely. Check your system key store and try again.");
+        throw new Error(t("Couldn't save the endpoint securely. Check your system key store and try again."));
       }
       // A previous version of this provider kept the encrypted key in a separate file.
       try { fs.rmSync(file(LEGACY_KEY_FILE), { force: true }); } catch {}
@@ -138,10 +138,10 @@ function createCustomEndpoint({ fetch, resolve, confirmLocal, safeStorage, file,
     }),
     models: async () => listModels(await connection()),
     ask: async ({ model, document, messages }, emit, signal) => {
-      if (!validModel(model)) throw new Error("Choose a model for your custom endpoint in Settings.");
+      if (!validModel(model)) throw new Error(t("Choose a model for your custom endpoint in Settings."));
       const endpoint = await connection();
       const passage = messages.at(-1)?.context;
-      if (document.truncated && !passage) throw new Error("This document exceeds Odisigner PDF’s whole-document limit. Select a passage and ask again.");
+      if (document.truncated && !passage) throw new Error(t("This document exceeds Odisigner PDF’s whole-document limit. Select a passage and ask again."));
       const { instructions, input } = chatRequest(model, passage
         ? { ...document, text: `[Page ${passage.page}]\n${passage.text}`, truncated: true } : document, messages);
       const body = JSON.stringify({ model, messages: [{ role: "system", content: instructions }, ...input], stream: true });
@@ -151,7 +151,7 @@ function createCustomEndpoint({ fetch, resolve, confirmLocal, safeStorage, file,
         if (!response.ok) throw await failure(name, response);
         await readAnswer(name, response, emit);
       } catch (error) {
-        if (timer.aborted && !signal.aborted) throw new Error(`${name} didn't finish answering within 5 minutes. Try again, or ask about a shorter passage.`);
+        if (timer.aborted && !signal.aborted) throw new Error(t("{name} didn't finish answering within 5 minutes. Try again, or ask about a shorter passage.", { name }));
         throw error;
       }
     },

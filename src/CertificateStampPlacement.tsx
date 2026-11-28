@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { PageViewport, RenderTask } from "pdfjs-dist";
 import type { PDFDocumentProxy } from "./pdf";
@@ -118,22 +119,22 @@ export function CertificateStampPlacement({ pdf, pageInput, certificate, placeme
   const stamp = useStampGraphic(lines, fieldFits ? fieldWidth : width, fieldFits ? fieldHeight : height);
   return <>
     {(!field || fieldFits) && <div className="certificate-sample">
-      <h3>Stamp preview</h3>
+      <h3>{t("Stamp preview")}</h3>
       {stamp}
-      <p>The time is set when you sign.</p>
-      {field && !field.printsStamp && <p>This field shows the stamp on screen only. Printed copies omit it.</p>}
+      <p>{t("The time is set when you sign.")}</p>
+      {field && !field.printsStamp && <p>{t("This field shows the stamp on screen only. Printed copies omit it.")}</p>}
     </div>}
-    <section className="signature-document certificate-page" aria-label="Stamp placement">
-      {field ? <p>Page {pageNumber} of {pdf.numPages} · {field.name}</p> : <><label className="certificate-page-number">Page
-        <input type="number" aria-label="Stamp page" min={1} max={pdf.numPages} required value={pageInput}
+    <section className="signature-document certificate-page" aria-label={t("Stamp placement")}>
+      {field ? <p>{t("Page {page} of {total}", { page: pageNumber, total: pdf.numPages })} · {field.name}</p> : <><label className="certificate-page-number">{t("Page")}
+        <input type="number" aria-label={t("Stamp page")} min={1} max={pdf.numPages} required value={pageInput}
           disabled={disabled} onChange={event => {
             const next = event.target.value;
             if (Number(next) !== pageNumber) { setViewport(undefined); setFailed(false); }
             onPage(next);
-          }} /> of {pdf.numPages}
+          }} /> {t("of {total}", { total: pdf.numPages })}
       </label>
-      <label className="signature-range">Stamp width
-        <input type="range" aria-label="Stamp width" aria-valuetext={width + " points"} min={minWidth} max={maxWidth}
+      <label className="signature-range">{t("Stamp width")}
+        <input type="range" aria-label={t("Stamp width")} aria-valuetext={t("{width} points", { width })} min={minWidth} max={maxWidth}
           value={width} disabled={disabled || !viewport || tooSmall || maxWidth === minWidth} onChange={e => {
             const value = Number(e.target.value);
             setWidth(value);
@@ -141,9 +142,9 @@ export function CertificateStampPlacement({ pdf, pageInput, certificate, placeme
           }} />
       </label></>}
       <div className="signature-page-stage">
-        {!viewport && <p role={failed ? "alert" : "status"}>{!validPage ? "Enter a page from 1 to " + pdf.numPages + "." :
-          failed ? "Couldn’t preview this page." : "Loading page preview…"}</p>}
-        <button type="button" className="signature-page certificate-paper" aria-label={field ? "Signature field on page " + pageNumber : "Place stamp on page " + pageNumber}
+        {!viewport && <p role={failed ? "alert" : "status"}>{!validPage ? t("Enter a page from 1 to {total}.", { total: pdf.numPages }) :
+          failed ? t("Couldn’t preview this page.") : t("Loading page preview…")}</p>}
+        <button type="button" className="signature-page certificate-paper" aria-label={field ? t("Signature field on page {page}", { page: pageNumber }) : t("Place stamp on page {page}", { page: pageNumber })}
           aria-describedby="certificate-placement-hint" disabled={!!field || disabled || !viewport || tooSmall} hidden={!viewport}
           data-placeable={!!viewport && !field && !disabled && !tooSmall || undefined}
           style={viewport ? { width: Math.min(400, 440 * viewport.width / viewport.height),
@@ -170,13 +171,13 @@ export function CertificateStampPlacement({ pdf, pageInput, certificate, placeme
         </button>
       </div>
       <p id="certificate-placement-hint" className="signature-hint" aria-live="polite">
-        {field ? (failed ? "Couldn’t preview this field. Turn off the visible stamp or choose another field." :
-          viewport && !fieldFits ? "The stamp does not fit in this field. Turn off the visible stamp or choose another field." :
-          "The document sets the position and size of this field.") :
-          tooSmall ? "This page is too small for a stamp. Choose another page or turn off the visible stamp." :
-          failed ? "Choose another page or turn off the visible stamp." :
-          corners ? "Click to reposition, or use the arrow keys to fine-tune." :
-          "Click the page to place the stamp, or focus the page and press Enter."}
+        {field ? (failed ? t("Couldn’t preview this field. Turn off the visible stamp or choose another field.") :
+          viewport && !fieldFits ? t("The stamp does not fit in this field. Turn off the visible stamp or choose another field.") :
+          t("The document sets the position and size of this field.")) :
+          tooSmall ? t("This page is too small for a stamp. Choose another page or turn off the visible stamp.") :
+          failed ? t("Choose another page or turn off the visible stamp.") :
+          corners ? t("Click to reposition, or use the arrow keys to fine-tune.") :
+          t("Click the page to place the stamp, or focus the page and press Enter.")}
       </p>
     </section>
   </>;

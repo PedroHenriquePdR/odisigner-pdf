@@ -1,3 +1,4 @@
+import { t, locale } from "./i18n";
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { Modal } from "./Dialogs";
 import { CertificateStampPlacement } from "./CertificateStampPlacement";
@@ -220,70 +221,70 @@ export function CertificateSigningDialog({ store, pdf, currentPage, name, blocke
   }
 
   const locked = phase === "locked";
-  return <Modal title="Sign with a certificate" onClose={close}>
+  return <Modal title={t("Sign with a certificate")} onClose={close}>
     <form className="password-form certificate-form" onSubmit={event => {
       event.preventDefault();
       if (locked) void list(passwordField.current?.value);
       else void sign();
     }}>
       {blocked ? <p>{blocked}</p> : <>
-        {phase === "inspecting" && <p role="status">Checking the document’s signing permissions…</p>}
-        {phase === "loading" && <p role="status">Reading installed certificates…</p>}
-        {locked && <label>Certificate store password
+        {phase === "inspecting" && <p role="status">{t("Checking the document’s signing permissions…")}</p>}
+        {phase === "loading" && <p role="status">{t("Reading installed certificates…")}</p>}
+        {locked && <label>{t("Certificate store password")}
           <input ref={passwordField} type="password" autoComplete="off" autoFocus required />
         </label>}
         {(phase === "choose" || phase === "signing") && (certs.length ? <>
-          <p>Choose the ICP-Brasil A1 certificate to sign a copy of <strong>{name}</strong>.</p>
-          {!!policy?.signatureCount && <p>{policy.signatureCount} existing digital {policy.signatureCount === 1 ? "signature" : "signatures"}.</p>}
+          <p>{t("Choose the ICP-Brasil A1 certificate to sign a copy of")} <strong>{name}</strong>.</p>
+          {!!policy?.signatureCount && <p>{policy.signatureCount === 1 ? t("1 existing digital signature.") : t("{count} existing digital signatures.", { count: policy.signatureCount })}</p>}
           {document?.hasEdits && <label className="certificate-visible">
             <input type="checkbox" name="signOriginal" checked={consent} disabled={phase === "signing"}
               onChange={event => setConsent(event.target.checked)} />
-            Sign the original PDF. My pending edits will stay in the editor and will be left out of the signed copy.
+            {t("Sign the original PDF. My pending edits will stay in the editor and will be left out of the signed copy.")}
           </label>}
           <div className={wantsPreview ? "certificate-workspace" : undefined}>
             <div className="certificate-options">
               <fieldset disabled={phase === "signing"}>
-                <legend>Installed certificates</legend>
+                <legend>{t("Installed certificates")}</legend>
                 {certs.map(c => <label className="certificate-choice" key={c.id}>
                   <input type="radio" name="certificate" value={c.id} checked={selected === c.id}
                     onChange={() => { setSelected(c.id); setPlacement(undefined); }} />
-                  <span><strong>{c.holder}</strong><small>Issued by {c.issuer}</small>
-                    <small>Expires {new Date(c.validUntil).toLocaleDateString()} · {c.id.slice(-12).toUpperCase()}</small></span>
+                  <span><strong>{c.holder}</strong><small>{t("Issued by {issuer}", { issuer: c.issuer })}</small>
+                    <small>{t("Expires {date}", { date: new Date(c.validUntil).toLocaleDateString(locale()) })} · {c.id.slice(-12).toUpperCase()}</small></span>
                 </label>)}
               </fieldset>
-              {certificate && !!policy?.fields.length && <label className="signature-field">Signature field
-                <select aria-label="Signature field" value={target} disabled={phase === "signing"}
+              {certificate && !!policy?.fields.length && <label className="signature-field">{t("Signature field")}
+                <select aria-label={t("Signature field")} value={target} disabled={phase === "signing"}
                   onChange={event => selectTarget(event.target.value)}>
-                  <option value="" disabled>Choose a field</option>
-                  {policy.fields.map(item => <option key={item.id} value={item.id}>{item.name} · Page {item.pageNumber}</option>)}
-                  {(policy.allowNewVisible || policy.allowNewInvisible) && <option value="new">Create a new signature field</option>}
+                  <option value="" disabled>{t("Choose a field")}</option>
+                  {policy.fields.map(item => <option key={item.id} value={item.id}>{item.name} · {t("Page {page}", { page: item.pageNumber })}</option>)}
+                  {(policy.allowNewVisible || policy.allowNewInvisible) && <option value="new">{t("Create a new signature field")}</option>}
                 </select>
               </label>}
               {certificate && !!target && <label className="certificate-visible">
                 <input type="checkbox" checked={visibleStamp} disabled={phase === "signing" || !allowVisibilityChoice} onChange={event => {
                   setVisibleStamp(event.target.checked); setFittedField(undefined); setPlacement(undefined);
-                }} /> Add a visible stamp
+                }} /> {t("Add a visible stamp")}
               </label>}
               {certificate && target === "new" && !allowVisibilityChoice && <p>{visibleStamp
-                ? "This document requires a visible signature field." : "This document allows a new signature without a visible stamp."}</p>}
-              {certificate && field && !field.allowVisibleStamp && <p>This field can be signed without adding a visible stamp.</p>}
+                ? t("This document requires a visible signature field.") : t("This document allows a new signature without a visible stamp.")}</p>}
+              {certificate && field && !field.allowVisibleStamp && <p>{t("This field can be signed without adding a visible stamp.")}</p>}
             </div>
             {wantsPreview && certificate && (preview && preview !== "failed" ?
               <CertificateStampPlacement key={target} pdf={preview} pageInput={field ? String(field.pageNumber) : pageInput} certificate={certificate}
                 field={field} onFieldFit={setFittedField} placement={field ?? placement} disabled={phase === "signing"} onPlace={setPlacement}
                 onPage={value => { setPlacement(undefined); setPageInput(value); }} /> :
               <p className="certificate-page" role={preview === "failed" ? "alert" : "status"}>{preview === "failed"
-                ? "Couldn’t prepare the document preview. Turn the visible stamp off and on to try again."
-                : "Preparing document preview…"}</p>)}
+                ? t("Couldn’t prepare the document preview. Turn the visible stamp off and on to try again.")
+                : t("Preparing document preview…")}</p>)}
           </div>
-        </> : !error && <p>No eligible A1 certificate was found. Import your .pfx or .p12 with its private key into the local certificate store, then reopen this dialog.</p>)}
-        {phase === "signing" && <p role="status">Preparing your signed copy…</p>}
-        {error && <p role="alert" className="form-error">{error}</p>}
+        </> : !error && <p>{t("No eligible A1 certificate was found. Import your .pfx or .p12 with its private key into the local certificate store, then reopen this dialog.")}</p>)}
+        {phase === "signing" && <p role="status">{t("Preparing your signed copy…")}</p>}
+        {error && <p role="alert" className="form-error">{t(error)}</p>}
       </>}
       <div className="form-actions">
-        <button type="button" className="btn ghost" onClick={close}>Cancel</button>
+        <button type="button" className="btn ghost" onClick={close}>{t("Cancel")}</button>
         {!blocked && <button type="submit" className="btn primary" disabled={!locked && !ready}>
-          {locked ? "Unlock" : "Sign copy"}
+          {locked ? t("Unlock") : t("Sign copy")}
         </button>}
       </div>
     </form>

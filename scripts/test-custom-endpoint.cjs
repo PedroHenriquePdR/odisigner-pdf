@@ -4,6 +4,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { createCustomEndpoint, endpointAddress } = require("../electron/custom-endpoint.cjs");
+require("../electron/locale.cjs").setLocale("en-US");
 
 const key = "test-only-example-key";
 const base = "https://llm.example.test/v1";

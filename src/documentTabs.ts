@@ -1,20 +1,24 @@
 import { activeDocument, setActiveDocument } from "./session";
 import { getRecent } from "./recent";
+import { windowLocale, message, t, type UiText, type LocalePreference } from "./i18n";
+
+export const wordConversionFailure = (name: string, reason: UiText) =>
+  message("Couldn't convert “{name}” to PDF. {reason}", { name, reason });
 
 export type OpenSource =
-  | { kind: "bytes"; name: string; data: Uint8Array; note?: string; password?: string }
+  | { kind: "bytes"; name: string; data: Uint8Array; note?: UiText; password?: string }
   | { kind: "blob"; name: string; blob: Blob; recentId?: string }
   | { kind: "word"; name: string; file: File }
   | { kind: "url"; name: string; url: string }
   | { kind: "sample" | "converting"; name: string }
-  | { kind: "error"; name: string; message: string };
+  | { kind: "error"; name: string; message: UiText };
 
 interface Reader {
   open(source: OpenSource): void;
   flush(): Promise<void>;
 }
 
-export interface ReaderContext { tabs: DocumentTabs; key: number }
+export interface ReaderContext { tabs: DocumentTabs; key: number; language: LocalePreference }
 export interface ReaderFrame extends HTMLIFrameElement { readerContext?: ReaderContext; disposeReader?: () => void }
 
 interface Tab {
@@ -78,9 +82,9 @@ export class DocumentTabs {
     }
     if (!next.frame) {
       const frame: ReaderFrame = document.createElement("iframe");
-      frame.readerContext = { tabs: this, key };
+      frame.readerContext = { tabs: this, key, language: windowLocale };
       frame.className = "document-reader active";
-      frame.title = next.name || "Library";
+      frame.title = next.name || t("Library");
       frame.name = "folio-reader-" + key;
       frame.allowFullscreen = true;
       frame.src = new URL("index.html?reader", location.href).href;
@@ -150,11 +154,11 @@ export class DocumentTabs {
   }
   failed(key: number) {
     const tab = this.entry(key);
-    if (tab && !tab.contentId) { tab.name = ""; if (tab.frame) tab.frame.title = "Library"; this.changed(); }
+    if (tab && !tab.contentId) { tab.name = ""; if (tab.frame) tab.frame.title = t("Library"); this.changed(); }
   }
   async close(key: number) {
     const tab = this.entry(key);
-    if (!tab || tab.closing || (tab.dirty && !window.confirm(`Close “${tab.name}” and discard its unsaved changes?`))) return;
+    if (!tab || tab.closing || (tab.dirty && !window.confirm(t("Close “{name}” and discard its unsaved changes?", { name: tab.name })))) return;
     tab.closing = true;
     try {
       await tab.reader?.flush();
@@ -178,6 +182,13 @@ export class DocumentTabs {
     this.select(this.entries[(index + direction + this.entries.length) % this.entries.length].key, true);
   }
   async start() {
+    await windowLocale.initialize();
+    const updateLanguage = () => {
+      document.documentElement.lang = windowLocale.snapshot();
+      for (const tab of this.entries) if (tab.frame && !tab.name) tab.frame.title = t("Library");
+    };
+    windowLocale.subscribe(updateLanguage);
+    updateLanguage();
     const last = activeDocument();
     this.library();
     const initial = this.revision;
@@ -195,9 +206,9 @@ export class DocumentTabs {
       if (token && key) { conversions.delete(token); this.finishConversion(key, source); }
       else this.open([source]);
     });
-    desktop?.onOpenFailed((message, token) => {
+    desktop?.onOpenFailed((name, reason, token) => {
       const key = conversions.get(token);
-      if (key) { conversions.delete(token); this.finishConversion(key, { kind: "error", name: "", message }); }
+      if (key) { conversions.delete(token); this.finishConversion(key, { kind: "error", name: "", message: wordConversionFailure(name, reason) }); }
     });
     window.addEventListener("beforeunload", event => {
       if (this.entries.some(tab => tab.dirty)) event.preventDefault();

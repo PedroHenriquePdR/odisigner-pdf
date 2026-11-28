@@ -1,3 +1,4 @@
+import { message, UiError } from "./i18n";
 export const MAX_PDF_BYTES = 300 * 1024 * 1024;
 // The viewer creates a page view and DOM element for every reported page, even with lazy rendering.
 export const MAX_PDF_PAGES = 10_000;
@@ -41,7 +42,7 @@ export async function readPdfResponse(response: Response, signal: AbortSignal, l
   };
   try {
     signal.throwIfAborted();
-    if (!response.ok) throw new Error(`The server responded with ${response.status}.`);
+    if (!response.ok) throw new UiError(message("The server responded with {status}.", { status: response.status }));
     checkPdfSize(Number(response.headers.get("content-length")), limit);
     if (!reader) throw new Error("The server sent an empty response.");
     // Content-Length may be missing or describe compressed data. Grow on actual bytes, keeping

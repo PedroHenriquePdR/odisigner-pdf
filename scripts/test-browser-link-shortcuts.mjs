@@ -12,10 +12,30 @@ try {
   browser = await chromium.launch({ headless: true, args: ["--enable-automation", "--mute-audio"] });
   const cdp = await browser.newBrowserCDPSession();
   assert.ok((await cdp.send("Browser.getBrowserCommandLine")).arguments.includes("--mute-audio"));
-  const tab = await browser.newPage();
+  const tab = await browser.newPage({ locale: "en-US" });
   const page = readerPage(tab);
   await tab.route("**/sample.pdf", route => route.fulfill({ contentType: "application/pdf", body: Buffer.from(linkHistoryPdf()) }));
   await tab.goto(server.resolvedUrls.local[0]);
+  await page.locator(".welcome .dropzone").waitFor();
+  const dropFile = (name, type, body) => page.evaluate(([name, type, body]) => {
+    const transfer = new DataTransfer();
+    transfer.items.add(new File([body], name, { type }));
+    window.dispatchEvent(new DragEvent("drop", { dataTransfer: transfer }));
+  }, [name, type, body]);
+  await dropFile("Empty.pdf", "application/pdf", "");
+  await page.getByText("Não foi possível abrir “Empty.pdf”. O arquivo está vazio.", { exact: true }).waitFor();
+  await dropFile("Broken.pdf", "application/pdf", "%PDF-1.7\nno objects");
+  await page.getByText("Não foi possível abrir “Broken.pdf”. O PDF está danificado ou é inválido.", { exact: true }).waitFor();
+  await dropFile("Library.txt", "text/plain", "text");
+  await page.getByText("“Library.txt” não é um PDF.", { exact: true }).waitFor();
+  await page.getByRole("button", { name: "Mais", exact: true }).click();
+  await page.getByRole("menuitem", { name: /^Configurações/ }).click();
+  assert.equal(await page.evaluate(() => navigator.language), "en-US");
+  assert.equal(await page.evaluate(() => document.documentElement.lang), "pt-BR");
+  await page.getByRole("combobox", { name: "Idioma", exact: true }).selectOption("en-US");
+  await page.getByRole("dialog", { name: "Settings" }).getByRole("button", { name: "Close", exact: true }).click();
+  assert.equal(await page.locator(".toast.error").innerText(), "“Library.txt” isn't a PDF.");
+  await tab.reload();
   await page.getByRole("button", { name: /Try a sample/ }).click();
   assert.equal(await page.evaluate(() => !!window.folioDesktop), false);
   const link = page.locator('.page[data-page-number="1"] .annotationLayer a');
@@ -76,7 +96,7 @@ try {
   assert.equal(await pageNumber.inputValue(), "1");
   await press("ArrowRight", true);
   assert.equal(await pageNumber.inputValue(), "2");
-  console.log("ok  Browser Edition keeps fields and dialogs in place and traverses only PDF history while reading");
+  console.log("ok  Browser Edition localizes PDF errors, updates open alerts, persists English and traverses only PDF history while reading");
 } finally {
   await browser?.close();
   await new Promise(resolve => server.httpServer.close(resolve));

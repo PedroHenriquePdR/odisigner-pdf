@@ -10,10 +10,21 @@ class FakeWorker {
   constructor(_url: string | URL, _options?: WorkerOptions) {}
 }
 let browserWorker: FakeWorker;
-beforeEach(() => { vi.stubGlobal("Worker", FakeWorker); mocks.createWorker.mockReset(); mocks.installed.mockResolvedValue(new Set(["eng", "deu"])); });
+beforeEach(() => { vi.stubGlobal("Worker", FakeWorker); mocks.createWorker.mockReset(); mocks.installed.mockReset().mockResolvedValue(new Set(["por", "eng", "deu"])); });
 afterEach(() => vi.unstubAllGlobals());
 
 describe("OCR worker startup", () => {
+  it("loads Portuguese by default and bundled English without a downloaded-language cache", async () => {
+    const worker = { setParameters: vi.fn().mockResolvedValue(undefined), terminate: vi.fn() };
+    mocks.installed.mockRejectedValue(new Error("storage blocked"));
+    mocks.createWorker.mockResolvedValue(worker);
+    const { signal } = new AbortController();
+    await startOcrWorker(signal);
+    await startOcrWorker(signal, ["eng", "por"]);
+    expect(mocks.createWorker.mock.calls.map(call => call[0])).toEqual([["por"], ["eng", "por"]]);
+    expect(mocks.installed).not.toHaveBeenCalled();
+  });
+
   it("uses selected languages and the installed language cache", async () => {
     const worker = { setParameters: vi.fn().mockResolvedValue(undefined), terminate: vi.fn() };
     mocks.createWorker.mockResolvedValue(worker);
@@ -24,7 +35,7 @@ describe("OCR worker startup", () => {
 
   it("explains a missing language pack without starting a worker", async () => {
     mocks.installed.mockResolvedValue(new Set(["eng"]));
-    await expect(startOcrWorker(new AbortController().signal, ["deu"])).rejects.toThrow("Download the German pack");
+    await expect(startOcrWorker(new AbortController().signal, ["deu"])).rejects.toThrow("Baixe o pacote de Alemão nas configurações");
     expect(mocks.createWorker).not.toHaveBeenCalled();
   });
 

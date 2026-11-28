@@ -1,3 +1,4 @@
+const { t } = require("./locale.cjs");
 const { spawn, fork } = require("node:child_process");
 const path = require("node:path");
 const { MAX_DOCUMENT_BYTES } = require("./document-files.cjs");
@@ -210,12 +211,15 @@ function registerCertificateSigning(handle, getWindow, { app, dialog, runHelper 
     confirm: async (name, cert, signal, placement, field) => {
       const parent = getWindow();
       if (!parent || parent.isDestroyed()) return false;
-      const mark = placement ? `Visible signature on page ${placement.pageNumber}` : "Sign without adding a visible stamp";
-      const target = field ? `\nSignature field: ${displayText(field.name)} (page ${field.pageNumber})` : "";
-      const identifier = placement && cert.taxId ? `\n${cert.taxId.type}: ${cert.taxId.value}` : "";
-      const answer = await dialog.showMessageBox(parent, { type: "question", title: "Sign with a certificate",
-        message: `Sign a copy of “${name}”?`, detail: `Holder: ${cert.holder}\nIssuer: ${cert.issuer}\nSHA-256: ${cert.id}${target}\n${mark}${identifier}`,
-        buttons: ["Cancel", "Sign copy"], defaultId: 0, cancelId: 0, noLink: true, signal });
+      const detail = [
+        t("Holder: {holder}", { holder: cert.holder }), t("Issuer: {issuer}", { issuer: cert.issuer }), "SHA-256: " + cert.id,
+        field && t("Signature field: {field} (page {page})", { field: displayText(field.name), page: field.pageNumber }),
+        placement ? t("Visible signature on page {page}", { page: placement.pageNumber }) : t("Sign without adding a visible stamp"),
+        placement && cert.taxId && `${cert.taxId.type}: ${cert.taxId.value}`,
+      ].filter(Boolean).join("\n");
+      const answer = await dialog.showMessageBox(parent, { type: "question", title: t("Sign with a certificate"),
+        message: t("Sign a copy of “{name}”?", { name }), detail,
+        buttons: [t("Cancel"), t("Sign copy")], defaultId: 0, cancelId: 0, noLink: true, signal });
       return answer.response === 1;
     },
   });

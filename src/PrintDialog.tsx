@@ -1,7 +1,8 @@
+import { t, locale } from "./i18n";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import type { PDFDocumentProxy } from "./pdf";
-import { Modal } from "./Dialogs";
-import { DEFAULT_PRINT, parsePages, planSheets, checkPrintBudget, overlapFromPoints, overlapToPoints, type OverlapUnit, type PageSize, type PrintSettings } from "./printLayout";
+import { Modal, pageDimensions } from "./Dialogs";
+import { PrintLimitError, DEFAULT_PRINT, parsePages, planSheets, checkPrintBudget, overlapFromPoints, overlapToPoints, type OverlapUnit, type PageSize, type PrintSettings } from "./printLayout";
 import { renderPrintSheet, encodePrintSheet } from "./printRender";
 import "./print.css";
 
@@ -9,8 +10,8 @@ const previewStyle = (size?: PageSize): CSSProperties => ({
   "--print-ratio": size ? size.width / size.height : 8.5 / 11,
 } as CSSProperties);
 
-function dimensions(size: PageSize) {
-  return [size.width, size.height].map(points => Number((points / 72).toFixed(2))).join(" × ") + " in";
+function printError(error: unknown) {
+  return error instanceof PrintLimitError ? t(error.template, error.values) : t((error as Error).message);
 }
 
 function BasicPrint({ pdf, currentPage, onPrint }: { pdf: PDFDocumentProxy; currentPage: number; onPrint: () => void }) {
@@ -38,16 +39,16 @@ function BasicPrint({ pdf, currentPage, onPrint }: { pdf: PDFDocumentProxy; curr
   const visible = preview?.number === number ? preview : null;
   return <div className="print-basic" style={previewStyle(preview?.size)}>
     <div className="print-paper">
-      {visible ? <img src={visible.url} alt={`Preview of page ${number}`} /> :
-        <p>{failedPage === number ? "Preview unavailable." : "Preparing preview…"}</p>}
+      {visible ? <img src={visible.url} alt={t("Preview of page {page}", { page: number })} /> :
+        <p>{failedPage === number ? t("Preview unavailable.") : t("Preparing preview…")}</p>}
     </div>
     <div className="print-preview-nav">
-      <button className="pill-btn" aria-label="Previous page" disabled={number === 1} onClick={() => setNumber(number - 1)}>‹</button>
-      <span aria-live="polite">Page {number} of {pdf.numPages}{visible && " · " + dimensions(visible.size)}</span>
-      <button className="pill-btn" aria-label="Next page" disabled={number === pdf.numPages} onClick={() => setNumber(number + 1)}>›</button>
+      <button className="pill-btn" aria-label={t("Previous page")} disabled={number === 1} onClick={() => setNumber(number - 1)}>‹</button>
+      <span aria-live="polite">{t("Page {page} of {total}", { page: number, total: pdf.numPages })}{visible && " · " + pageDimensions(visible.size.width, visible.size.height, true)}</span>
+      <button className="pill-btn" aria-label={t("Next page")} disabled={number === pdf.numPages} onClick={() => setNumber(number + 1)}>›</button>
     </div>
-    <div className="print-footer"><p className="print-hint">Choose your printer, pages, and copies in the system dialog.</p>
-      <button className="btn primary" onClick={onPrint}>Print…</button></div>
+    <div className="print-footer"><p className="print-hint">{t("Choose your printer, pages, and copies in the system dialog.")}</p>
+      <button className="btn primary" onClick={onPrint}>{t("Print…")}</button></div>
   </div>;
 }
 
@@ -56,7 +57,7 @@ export function PrintDialog({ pdf, currentPage, name, onPrint, onClose }: {
 }) {
   const [advanced, setAdvanced] = useState(false);
   const [settings, setSettings] = useState(DEFAULT_PRINT);
-  const [overlapUnit, setOverlapUnit] = useState<OverlapUnit>("in");
+  const [overlapUnit, setOverlapUnit] = useState<OverlapUnit>(() => locale() === "pt-BR" ? "mm" : "in");
   const [selection, setSelection] = useState("all");
   const [range, setRange] = useState("");
   const [copies, setCopies] = useState(1);
@@ -68,7 +69,7 @@ export function PrintDialog({ pdf, currentPage, name, onPrint, onClose }: {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [progress, setProgress] = useState("");
+  const [progress, setProgress] = useState<number | "waiting" | "cancelling" | null>(null);
   const root = useRef<HTMLDivElement>(null);
   const job = useRef<AbortController | null>(null);
   const update = <K extends keyof PrintSettings>(key: K, value: PrintSettings[K]) => setSettings(s => ({ ...s, [key]: value }));
@@ -115,14 +116,15 @@ export function PrintDialog({ pdf, currentPage, name, onPrint, onClose }: {
     try {
       const pages = selection === "current" ? [currentPage] : selection === "range" ? parsePages(range, pdf.numPages) : sizes.map((_, i) => i + 1);
       return { sheets: planSheets(pages, sizes, settings), error: "" };
-    } catch (e) { return { sheets: [], error: (e as Error).message }; }
+    } catch (e) { return { sheets: [], error: e }; }
   }, [advanced, sizes, selection, currentPage, range, pdf.numPages, settings]);
   const index = Math.min(sheetIndex, Math.max(0, layout.sheets.length - 1));
   const sheet = layout.sheets[index];
-  const budgetError = useMemo(() => {
-    try { checkPrintBudget(layout.sheets, settings.dpi); return ""; }
-    catch (error) { return (error as Error).message; }
+  const budgetProblem = useMemo(() => {
+    try { checkPrintBudget(layout.sheets, settings.dpi); return null; }
+    catch (error) { return error as Error; }
   }, [layout.sheets, settings.dpi]);
+  const budgetError = budgetProblem ? printError(budgetProblem) : "";
   useEffect(() => {
     const controller = new AbortController();
     setPreview("");
@@ -140,7 +142,7 @@ export function PrintDialog({ pdf, currentPage, name, onPrint, onClose }: {
     try {
       const images: string[] = []; let bytes = 0;
       for (let i = 0; i < layout.sheets.length; i++) {
-        setProgress(`Preparing sheet ${i + 1} of ${layout.sheets.length}…`);
+        setProgress(i + 1);
         const canvas = await renderPrintSheet(pdf, layout.sheets[i], settings, settings.dpi, controller.signal,
           layout.sheets[0].width > layout.sheets[0].height);
         let image: string;
@@ -151,7 +153,7 @@ export function PrintDialog({ pdf, currentPage, name, onPrint, onClose }: {
         images.push(image);
       }
       controller.signal.throwIfAborted();
-      setProgress("Waiting for the system print dialog…");
+      setProgress("waiting");
       const result = await window.folioDesktop.printSheets({ images, paper: settings.paper, dpi: settings.dpi,
         landscape: layout.sheets[0].width > layout.sheets[0].height, copies, printer, booklet: settings.mode === "booklet" });
       if (controller.signal.aborted) return;
@@ -159,12 +161,12 @@ export function PrintDialog({ pdf, currentPage, name, onPrint, onClose }: {
       else if (/cancel/i.test(result.error ?? "")) setMessage("Printing cancelled.");
       else setError(result.error || "Couldn't print. Check the selected printer.");
     } catch (e) { if (!controller.signal.aborted) setError((e as Error).message); }
-    finally { if (job.current === controller) { job.current = null; setBusy(false); setProgress(""); } }
+    finally { if (job.current === controller) { job.current = null; setBusy(false); setProgress(null); } }
   };
-  const close = () => { if (!busy) onClose(); else if (!progress.startsWith("Waiting")) { job.current?.abort(); setProgress("Cancelling preparation…"); } };
-  return <Modal title="Print" onClose={close}>
+  const close = () => { if (!busy) onClose(); else if (progress !== "waiting") { job.current?.abort(); setProgress("cancelling"); } };
+  return <Modal title={t("Print")} onClose={close}>
     <div className="print-dialog" ref={root}>
-      <div className="print-tabs" role="tablist" aria-label="Print settings">{["Basic", "Advanced"].map(tab =>
+      <div className="print-tabs" role="tablist" aria-label={t("Print settings")}>{["Basic", "Advanced"].map(tab =>
         <button key={tab} role="tab" id={`print-tab-${tab}`} aria-controls="print-panel" aria-selected={advanced === (tab === "Advanced")}
           tabIndex={advanced === (tab === "Advanced") ? 0 : -1} disabled={busy} onClick={() => setAdvanced(tab === "Advanced")}
           onKeyDown={event => {
@@ -172,58 +174,61 @@ export function PrintDialog({ pdf, currentPage, name, onPrint, onClose }: {
             event.preventDefault();
             const next = event.key === "Home" ? false : event.key === "End" ? true : !advanced;
             setAdvanced(next); root.current?.querySelector<HTMLElement>(`#print-tab-${next ? "Advanced" : "Basic"}`)?.focus();
-          }}>{tab}</button>)}</div>
+          }}>{t(tab)}</button>)}</div>
       <div id="print-panel" role="tabpanel" aria-labelledby={`print-tab-${advanced ? "Advanced" : "Basic"}`}>
-        <p className="print-filename" title={name}><strong>{name}</strong><span>{pdf.numPages} {pdf.numPages === 1 ? "page" : "pages"}</span></p>
+        <p className="print-filename" title={name}><strong>{name}</strong><span>{pdf.numPages === 1 ? t("1 page") : t("{count} pages", { count: pdf.numPages })}</span></p>
         {!advanced ? <BasicPrint pdf={pdf} currentPage={currentPage} onPrint={onPrint} /> : <>
           <div className="print-columns">
             <fieldset disabled={busy} className="print-options">
-              <section><h3>Layout</h3><div className="print-modes" role="group" aria-label="Layout">
-                {(["size", "poster", "multiple", "booklet"] as const).map(mode => <button key={mode} type="button" aria-pressed={settings.mode === mode} onClick={() => update("mode", mode)}>{{ size: "Single page", poster: "Poster", multiple: "Pages per sheet", booklet: "Booklet" }[mode]}</button>)}
+              <section><h3>{t("Layout")}</h3><div className="print-modes" role="group" aria-label={t("Layout")}>
+                {(["size", "poster", "multiple", "booklet"] as const).map(mode => <button key={mode} type="button" aria-pressed={settings.mode === mode} onClick={() => update("mode", mode)}>{{ size: t("Single page"), poster: t("Poster"), multiple: t("Pages per sheet"), booklet: t("Booklet") }[mode]}</button>)}
               </div>
-              {settings.mode === "size" && <label className="print-inline">Sizing
+              {settings.mode === "size" && <label className="print-inline">{t("Sizing")}
                 <select value={settings.sizing} onChange={e => update("sizing", e.target.value as PrintSettings["sizing"])}>
-                  <option value="fit">Fit to page</option><option value="actual">Actual size</option>
-                  <option value="shrink">Shrink oversized pages</option><option value="custom">Custom scale</option>
+                  <option value="fit">{t("Fit to page")}</option><option value="actual">{t("Actual size")}</option>
+                  <option value="shrink">{t("Shrink oversized pages")}</option><option value="custom">{t("Custom scale")}</option>
                 </select></label>}
-              {settings.mode === "size" && (settings.sizing === "actual" || settings.sizing === "custom") && <p className="print-hint">Content outside the sheet's quarter-inch margins is clipped. Check the preview.</p>}
-              {(settings.mode === "poster" || settings.mode === "size" && settings.sizing === "custom") && <label className="print-inline">{settings.mode === "poster" ? "Tile scale (%)" : "Custom scale (%)"}<input type="number" min="10" max="400" value={settings.scale} onChange={e => update("scale", e.target.valueAsNumber)} /></label>}
-              {settings.mode === "poster" && <><label className="print-inline">Overlap<input aria-label="Poster overlap" type="number" min="0" step={overlapUnit === "in" ? "0.05" : "1"}
+              {settings.mode === "size" && (settings.sizing === "actual" || settings.sizing === "custom") && <p className="print-hint">{t("Content outside the sheet's quarter-inch margins is clipped. Check the preview.")}</p>}
+              {(settings.mode === "poster" || settings.mode === "size" && settings.sizing === "custom") && <label className="print-inline">{settings.mode === "poster" ? t("Tile scale (%)") : t("Custom scale (%)")}<input type="number" min="10" max="400" value={settings.scale} onChange={e => update("scale", e.target.valueAsNumber)} /></label>}
+              {settings.mode === "poster" && <><label className="print-inline">{t("Overlap")}<input aria-label={t("Poster overlap")} type="number" min="0" step={overlapUnit === "in" ? "0.05" : "1"}
                 value={Number.isFinite(settings.overlapPoints) ? +overlapFromPoints(settings.overlapPoints, overlapUnit).toFixed(6) : ""}
                 onChange={e => update("overlapPoints", overlapToPoints(e.target.valueAsNumber, overlapUnit))} /></label>
-                <label className="print-inline">Overlap units<select aria-label="Overlap units" value={overlapUnit} onChange={e => setOverlapUnit(e.target.value as OverlapUnit)}><option value="in">Inches</option><option value="mm">Millimeters</option></select></label>
-                <p className="print-hint">Adjacent tiles repeat the chosen overlap, left to right then down. Trim the quarter-inch paper margins and align the repeated content. Cut marks are not included.</p></>}
-              {settings.mode === "multiple" && <label className="print-inline">Pages per sheet<select value={settings.perSheet} onChange={e => update("perSheet", +e.target.value)}>{[2, 4, 6, 9, 16].map(n => <option key={n}>{n}</option>)}</select></label>}
-              {settings.mode === "booklet" && <p className="print-hint">Fold down the middle. Choose two-sided printing with {settings.orientation === "portrait" ? "long-edge" : "short-edge"} binding in the system dialog.</p>}
+                <label className="print-inline">{t("Overlap units")}<select aria-label={t("Overlap units")} value={overlapUnit} onChange={e => setOverlapUnit(e.target.value as OverlapUnit)}><option value="in">{t("Inches")}</option><option value="mm">{t("Millimeters")}</option></select></label>
+                <p className="print-hint">{t("Adjacent tiles repeat the chosen overlap, left to right then down. Trim the quarter-inch paper margins and align the repeated content. Cut marks are not included.")}</p></>}
+              {settings.mode === "multiple" && <label className="print-inline">{t("Pages per sheet")}<select value={settings.perSheet} onChange={e => update("perSheet", +e.target.value)}>{[2, 4, 6, 9, 16].map(n => <option key={n}>{n}</option>)}</select></label>}
+              {settings.mode === "booklet" && <p className="print-hint">{settings.orientation === "portrait"
+                ? t("Fold down the middle. Choose two-sided printing with long-edge binding in the system dialog.")
+                : t("Fold down the middle. Choose two-sided printing with short-edge binding in the system dialog.")}</p>}
               </section>
-              <section><div className="print-inline print-selection"><label htmlFor="print-pages">Pages to print</label>
+              <section><div className="print-inline print-selection"><label htmlFor="print-pages">{t("Pages to print")}</label>
                 <select id="print-pages" value={selection} onChange={e => setSelection(e.target.value)}>
-                <option value="all">All pages</option><option value="current">Current page ({currentPage})</option><option value="range">Page range…</option>
+                <option value="all">{t("All pages")}</option><option value="current">{t("Current page ({page})", { page: currentPage })}</option><option value="range">{t("Page range…")}</option>
               </select></div>
-              {selection === "range" && <input aria-label="Page range" placeholder="1-3, 5" value={range} onChange={e => setRange(e.target.value)} />}</section>
-              <details><summary>Paper and quality</summary><label className="print-inline">Print quality<select aria-label="Print quality" value={settings.dpi} onChange={e => update("dpi", +e.target.value as PrintSettings["dpi"])}>{[150, 300, 600].map(dpi => <option key={dpi} value={dpi}>{dpi} dpi</option>)}</select></label>
-                <label className="print-inline">Paper size<select value={settings.paper} onChange={e => update("paper", e.target.value as PrintSettings["paper"])}>{["Letter", "A4", "Legal"].map(p => <option key={p}>{p}</option>)}</select></label>
-                <h3>Orientation</h3><div className="print-radio-row">{(["auto", "portrait", "landscape"] as const).map(value => <label key={value}><input type="radio" name="print-orientation" checked={settings.orientation === value} onChange={() => update("orientation", value)} />{value[0].toUpperCase() + value.slice(1)}</label>)}</div>
-                <label className="print-check"><input type="checkbox" checked={settings.grayscale} onChange={e => update("grayscale", e.target.checked)} />Print in grayscale</label>
-                <label className="print-check"><input type="checkbox" checked={settings.toner} onChange={e => update("toner", e.target.checked)} />Save ink/toner</label>
+              {selection === "range" && <input aria-label={t("Page range")} placeholder="1-3, 5" value={range} onChange={e => setRange(e.target.value)} />}</section>
+              <details><summary>{t("Paper and quality")}</summary><label className="print-inline">{t("Print quality")}<select aria-label={t("Print quality")} value={settings.dpi} onChange={e => update("dpi", +e.target.value as PrintSettings["dpi"])}>{[150, 300, 600].map(dpi => <option key={dpi} value={dpi}>{dpi} dpi</option>)}</select></label>
+                <label className="print-inline">{t("Paper size")}<select value={settings.paper} onChange={e => update("paper", e.target.value as PrintSettings["paper"])}>{["Letter", "A4", "Legal"].map(p => <option key={p} value={p}>{t(p)}</option>)}</select></label>
+                <h3>{t("Orientation")}</h3><div className="print-radio-row">{(["auto", "portrait", "landscape"] as const).map(value => <label key={value}><input type="radio" name="print-orientation" checked={settings.orientation === value} onChange={() => update("orientation", value)} />{t({ auto: "Auto", portrait: "Portrait", landscape: "Landscape" }[value])}</label>)}</div>
+                <label className="print-check"><input type="checkbox" checked={settings.grayscale} onChange={e => update("grayscale", e.target.checked)} />{t("Print in grayscale")}</label>
+                <label className="print-check"><input type="checkbox" checked={settings.toner} onChange={e => update("toner", e.target.checked)} />{t("Save ink/toner")}</label>
               </details>
-              <details className="print-device"><summary>Printer and copies</summary><fieldset disabled={busy} className="print-printer">
-                <label>Printer<select value={printer} onChange={e => setPrinter(e.target.value)}>
-                  <option value="">System default</option>{printers.map(p => <option key={p.name} value={p.name}>{p.displayName || p.name}</option>)}
+              <details className="print-device"><summary>{t("Printer and copies")}</summary><fieldset disabled={busy} className="print-printer">
+                <label>{t("Printer")}<select value={printer} onChange={e => setPrinter(e.target.value)}>
+                  <option value="">{t("System default")}</option>{printers.map(p => <option key={p.name} value={p.name}>{p.displayName || p.name}</option>)}
                 </select></label>
-                <label>Copies<input type="number" min="1" max="999" value={copies} onChange={e => setCopies(e.target.valueAsNumber)} /></label>
+                <label>{t("Copies")}<input type="number" min="1" max="999" value={copies} onChange={e => setCopies(e.target.valueAsNumber)} /></label>
               </fieldset></details>
             </fieldset>
-            <div className="print-preview" aria-label="Print preview" style={previewStyle(sheet)}>
-              {sheet && <><p>Scale: {[...new Set(sheet.placements.map(p => `${Math.round(p.scale * 100)}%`))].join(", ") || "Blank"}</p><p>{(sheet.width / 72).toFixed(2)} × {(sheet.height / 72).toFixed(2)} inches</p></>}
-              <div className="print-paper">{preview ? <img src={preview} alt={`Preview of sheet ${index + 1}`} /> : <p>{layout.error ? "No preview" : "Preparing preview…"}</p>}</div>
-              <div className="print-preview-nav"><button className="pill-btn" aria-label="Previous sheet" disabled={index === 0} onClick={() => setSheetIndex(index - 1)}>‹</button><span>Sheet {sheet ? index + 1 : 0} of {layout.sheets.length}</span><button className="pill-btn" aria-label="Next sheet" disabled={index >= layout.sheets.length - 1} onClick={() => setSheetIndex(index + 1)}>›</button></div>
+            <div className="print-preview" aria-label={t("Print preview")} style={previewStyle(sheet)}>
+              {sheet && <><p>{t("Scale: {scale}", { scale: [...new Set(sheet.placements.map(p => `${Math.round(p.scale * 100)}%`))].join(", ") || t("Blank") })}</p><p>{pageDimensions(sheet.width, sheet.height)}</p></>}
+              <div className="print-paper">{preview ? <img src={preview} alt={t("Preview of sheet {sheet}", { sheet: index + 1 })} /> : <p>{layout.error ? t("No preview") : t("Preparing preview…")}</p>}</div>
+              <div className="print-preview-nav"><button className="pill-btn" aria-label={t("Previous sheet")} disabled={index === 0} onClick={() => setSheetIndex(index - 1)}>‹</button><span>{t("Sheet {sheet} of {total}", { sheet: sheet ? index + 1 : 0, total: layout.sheets.length })}</span><button className="pill-btn" aria-label={t("Next sheet")} disabled={index >= layout.sheets.length - 1} onClick={() => setSheetIndex(index + 1)}>›</button></div>
             </div>
           </div>
-          {(layout.error || budgetError || error || !Number.isInteger(copies) || copies < 1 || copies > 999) && <p className="form-error" role="alert">{layout.error || budgetError || error || "Copies must be between 1 and 999."}</p>}
-          <p className="print-status" role="status">{progress || message}</p>
-          <div className="form-actions"><button className="btn ghost" onClick={close} disabled={busy && progress.startsWith("Waiting")}>{busy ? "Cancel preparation" : "Cancel"}</button>
-            <button className="btn primary" onClick={() => void submit()} disabled={busy || !window.folioDesktop || !preview || !sheet || !!layout.error || !!budgetError || !Number.isInteger(copies) || copies < 1 || copies > 999}>Continue to print…</button></div>
+          {(!!layout.error || budgetError || error || !Number.isInteger(copies) || copies < 1 || copies > 999) && <p className="form-error" role="alert">{layout.error ? printError(layout.error) : budgetError || t(error || "Copies must be between 1 and 999.")}</p>}
+          <p className="print-status" role="status">{typeof progress === "number" ? t("Preparing sheet {sheet} of {total}…", { sheet: progress, total: layout.sheets.length })
+            : progress === "waiting" ? t("Waiting for the system print dialog…") : progress === "cancelling" ? t("Cancelling preparation…") : t(message)}</p>
+          <div className="form-actions"><button className="btn ghost" onClick={close} disabled={busy && progress === "waiting"}>{busy ? t("Cancel preparation") : t("Cancel")}</button>
+            <button className="btn primary" onClick={() => void submit()} disabled={busy || !window.folioDesktop || !preview || !sheet || !!layout.error || !!budgetError || !Number.isInteger(copies) || copies < 1 || copies > 999}>{t("Continue to print…")}</button></div>
         </>}
       </div>
     </div>

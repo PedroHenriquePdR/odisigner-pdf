@@ -8,6 +8,7 @@ import { area, boxOf, dropDuplicates } from "./lib/ocr/text/geometry";
 import { imageCover, isScanLike, SCAN_TEXT_COVER, textCover } from "./lib/ocr/text/scan";
 import type { Box, TextItem } from "./lib/ocr/types";
 import type { EventBus, PDFPageView, PDFViewer } from "./viewer";
+import { t } from "./i18n";
 
 const IMAGE_OPS = new Set<number>([
   OPS.paintImageXObject, OPS.paintInlineImageXObject, OPS.paintImageMaskXObject, OPS.paintInlineImageXObjectGroup,
@@ -40,7 +41,7 @@ async function readWords(page: PDFPageProxy, worker: OcrWorker, signal: AbortSig
     // Encode here so we can check ownership before Tesseract posts its recognition job.
     const png = await new Promise<Blob>((resolve, reject) => canvas.toBlob(blob => {
       if (blob) resolve(blob);
-      else reject(new Error("Couldn't prepare the scan image."));
+      else reject(new Error(t("Couldn't prepare the scan image.")));
     }));
     signal.throwIfAborted();
     const bytes = new Uint8Array(await png.arrayBuffer());
@@ -85,8 +86,10 @@ async function sparseNativeText(page: PDFPageProxy, signal: AbortSignal): Promis
   }
 }
 
+export interface PageTextStatus { text: () => string; retry?: boolean }
+
 /** Prepare the document sequentially, giving the reader's current page and its successor the next turns. */
-export function recognizeScannedPages(bus: EventBus, viewer: PDFViewer, languages: ScanLanguage[], onStatus: (text: string | null) => void, onPhase: (phase: "running" | "done") => void) {
+export function recognizeScannedPages(bus: EventBus, viewer: PDFViewer, languages: ScanLanguage[], onStatus: (status: PageTextStatus | null) => void, onPhase: (phase: "running" | "done") => void) {
   const pdf = viewer.pdfDocument!;
   const controller = new AbortController();
   const { signal } = controller;
@@ -98,19 +101,20 @@ export function recognizeScannedPages(bus: EventBus, viewer: PDFViewer, language
   let timer: number | undefined;
   let worker: Promise<OcrWorker> | undefined;
   let workerStartFailed = false;
-  let missingPackMessage: string | undefined;
+  let missingPack: MissingScanPack | undefined;
 
   function updateStatus() {
     const n = viewer.currentPageNumber;
     const view: PDFPageView = viewer.getPageView(n - 1);
     const layer = view.textLayer?.div;
-    if (notices.get(n) === "ocrError") onStatus(missingPackMessage ?? `Text unavailable on page ${n}.`);
+    const unavailable = { text: () => missingPack?.localizedMessage() ?? t("Text unavailable on page {page}.", { page: n }), retry: !missingPack };
+    if (notices.get(n) === "ocrError") onStatus(unavailable);
     else if (layer?.isConnected && !layer.hidden && layer.textContent.trim()) onStatus(null);
-    else if (notices.get(n) === "noWords") onStatus(`No readable text found on page ${n}.`);
-    else if (notices.has(n)) onStatus(missingPackMessage ?? `Text unavailable on page ${n}.`);
-    else if (active === n && recognizing) onStatus(`Recognizing text on page ${n}…`);
+    else if (notices.get(n) === "noWords") onStatus({ text: () => t("No readable text found on page {page}.", { page: n }) });
+    else if (notices.has(n)) onStatus(unavailable);
+    else if (active === n && recognizing) onStatus({ text: () => t("Recognizing text on page {page}…", { page: n }) });
     else if (pending.has(n) || active === n || !layer?.isConnected || layer.hidden || !layer.querySelector(".endOfContent")) {
-      onStatus(`Preparing text on page ${n}…`);
+      onStatus({ text: () => t("Preparing text on page {page}…", { page: n }) });
     } else onStatus(null);
   }
 
@@ -152,7 +156,7 @@ export function recognizeScannedPages(bus: EventBus, viewer: PDFViewer, language
       }
       recognizing = true;
       if (n === viewer.currentPageNumber) updateStatus();
-      worker ??= startOcrWorker(signal, languages).catch(error => { workerStartFailed = true; missingPackMessage = error instanceof MissingScanPack ? error.message : undefined; throw error; });
+      worker ??= startOcrWorker(signal, languages).catch(error => { workerStartFailed = true; missingPack = error instanceof MissingScanPack ? error : undefined; throw error; });
       const items = await readWords(page, await worker, signal);
       const newItems = dropDuplicates(items, native.map(boxOf));
       signal.throwIfAborted();

@@ -2,7 +2,7 @@
 import type { PDFDocumentProxy } from "../../../pdf";
 import { PAGES_KEY, parsePages } from "../export/pageList";
 import { ocrEpoch } from "../../../recent";
-import type { ScanLanguage } from "../../../scanLanguage";
+import { DEFAULT_SCAN_LANGUAGE, type ScanLanguage } from "../../../scanLanguage";
 import { getOcrPages, saveOcrPage, ocrLanguageKey } from "../storage/ocrStore";
 import { withRecognized } from "../text/pages";
 import { STYLES } from "../text/words";
@@ -25,7 +25,7 @@ export class OcrSession {
   #languages: ScanLanguage[];
   #generation = 0;
   /** `key` is the document's content id; without one (password-protected files) results stay in memory only. */
-  constructor(pdf: PDFDocumentProxy, key: string | null, languages: ScanLanguage[] = ["eng"]) {
+  constructor(pdf: PDFDocumentProxy, key: string | null, languages: ScanLanguage[] = [DEFAULT_SCAN_LANGUAGE]) {
     this.pdf = pdf;
     this.#languages = [...languages];
     this.#key = key;

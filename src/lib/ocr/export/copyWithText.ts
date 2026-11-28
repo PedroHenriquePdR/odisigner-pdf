@@ -1,5 +1,6 @@
 // "Save a copy" for a document with recognized text: put the text into the copy when that is safe, and say why when not.
 import type { PDFDocumentProxy } from "../../../pdf";
+import { message, type UiText } from "../../../i18n";
 import type { OcrSession } from "../session/OcrSession";
 import { embedRecognizedText } from "./embedText";
 
@@ -50,8 +51,9 @@ const REASONS: Record<TextProblem, string> = {
 };
 
 /** What to tell the reader once a copy is saved. */
-export function savedMessage({ markup, embedded, problem }: { markup: boolean } & Omit<SavedCopy, "bytes">): string {
-  const extras = [markup && "your highlights and notes", embedded && "the recognized text"].filter(Boolean);
-  const saved = extras.length ? `Saved a copy with ${extras.join(" and ")}` : "Download started";
-  return problem ? `${saved}. ${REASONS[problem]}` : saved;
+export function savedMessage({ markup, embedded, problem }: { markup: boolean } & Omit<SavedCopy, "bytes">): UiText {
+  const saved = markup
+    ? message(embedded ? "Saved a copy with your highlights and notes and the recognized text" : "Saved a copy with your highlights and notes")
+    : message(embedded ? "Saved a copy with the recognized text" : "Download started");
+  return problem ? message("{summary}. {reason}", { summary: saved, reason: message(REASONS[problem]) }) : saved;
 }

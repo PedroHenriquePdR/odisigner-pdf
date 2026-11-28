@@ -2,6 +2,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { setLocale } from "./i18n";
 import { SearchResults } from "./SearchResults";
 import type { TextPiece } from "./lib/search";
 import { deferred } from "./testing/deferred";
@@ -46,7 +47,8 @@ let container: HTMLElement;
 let bus: Bus;
 let onSelect: ReturnType<typeof vi.fn<(page: number) => void>>;
 
-beforeEach(() => {
+beforeEach(async () => {
+  await setLocale("en-US");
   vi.useFakeTimers();
   container = document.createElement("div");
   document.body.append(container);
@@ -102,11 +104,24 @@ describe("SearchResults", () => {
     await mount(pdf, makeController({ 1: { offsets: [8], length: 6 }, 3: { offsets: [2, 11], length: 6 } }));
     await settle();
     expect(heading()).toBe("Matching pages 2");
-    expect(rows().map((r) => r.getAttribute("aria-label"))).toEqual(["Go to page 1, 1 matches", "Go to page 3, 2 matches"]);
+    expect(rows().map((r) => r.getAttribute("aria-label"))).toEqual(["Go to page 1, 1 match", "Go to page 3, 2 matches"]);
     expect(rows()[0].querySelector("strong")!.textContent).toBe("Page 1 1 match");
     expect(rows()[1].querySelector("strong")!.textContent).toBe("Page 3 2 matches");
     expect(rows()[0].querySelector("mark")!.textContent).toBe("needle");
     expect(rows()[0].textContent).toContain("see the needle here");
+  });
+
+  it("updates singular and plural result labels without translating or reloading the matched text", async () => {
+    const { pdf, getTextContent } = makePdf({ 1: [{ str: "Close" }], 2: [{ str: "Close Close" }] });
+    const controller = makeController({ 1: { offsets: [0], length: 5 }, 2: { offsets: [0, 6], length: 5 } });
+    await mount(pdf, controller);
+    await settle();
+    expect(rows()[0].getAttribute("aria-label")).toBe("Go to page 1, 1 match");
+    await setLocale("pt-BR");
+    await mount(pdf, controller);
+    expect(rows().map(row => row.getAttribute("aria-label"))).toEqual(["Ir para a página 1, 1 ocorrência", "Ir para a página 2, 2 ocorrências"]);
+    expect(rows().map(row => row.querySelector("mark")?.textContent)).toEqual(["Close", "Close"]);
+    expect(getTextContent).toHaveBeenCalledTimes(2);
   });
 
   it("puts a space where a line ends instead of running the words together", async () => {

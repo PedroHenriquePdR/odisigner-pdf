@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import type { ReaderContext } from "./documentTabs";
 import { Icon } from "./icons";
@@ -12,11 +13,11 @@ export function DocumentTabBar({ tabs, tabKey }: { tabs: ReaderContext["tabs"]; 
       if (tabs.keyboardFocus === tabKey) selected.current?.focus({ preventScroll: true });
     }
   }, [tabs.active, tabs.keyboardFocus, tabKey]);
-  return <nav className="document-tabs" aria-label="Documents">
-    <div className="document-tab-list" role="tablist" aria-label="Open documents">
+  return <nav className="document-tabs" aria-label={t("Documents")}>
+    <div className="document-tab-list" role="tablist" aria-label={t("Open documents")}>
       {tabs.all.map(tab => {
         const active = tab.key === tabKey;
-        const name = tab.name || "Library";
+        const name = tab.name || t("Library");
         return <div key={tab.key} className={active ? "document-tab selected" : "document-tab"}>
           <button type="button" role="tab" aria-selected={active} aria-controls={active ? "reader-panel" : undefined}
             id={active ? "selected-document-tab" : undefined} tabIndex={active ? 0 : -1}
@@ -29,14 +30,14 @@ export function DocumentTabBar({ tabs, tabKey }: { tabs: ReaderContext["tabs"]; 
             }}>
             <Icon name={tab.name ? "file" : "book"} size={14} /><span>{name}</span>
           </button>
-          <button className="close-document-tab" title={tab.dirty ? "Unsaved changes · Close tab" : "Close tab"}
-            aria-label={`Close ${name}${tab.dirty ? ", unsaved changes" : ""}`} onClick={() => void tabs.close(tab.key)}>
+          <button className="close-document-tab" title={tab.dirty ? t("Unsaved changes · Close tab") : t("Close tab")}
+            aria-label={tab.dirty ? t("Close {name}, unsaved changes", { name }) : t("Close {name}", { name })} onClick={() => void tabs.close(tab.key)}>
             {tab.dirty && <span className="dirty-dot" aria-hidden="true" />}<Icon name="close" size={13} />
           </button>
         </div>;
       })}
     </div>
-    <button className="new-document-tab icon-btn" title={keys("New tab (Ctrl+T)")} aria-label="New tab" onClick={() => tabs.library()}>
+    <button className="new-document-tab icon-btn" title={keys(t("New tab (Ctrl+T)"))} aria-label={t("New tab")} onClick={() => tabs.library()}>
       <Icon name="plus" size={16} />
     </button>
   </nav>;
