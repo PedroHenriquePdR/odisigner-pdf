@@ -1,6 +1,6 @@
 # Odisigner PDF
 
-O Odisigner PDF é um leitor de PDFs para Windows, macOS e Linux que assina documentos com o certificado digital A1 ICP-Brasil já instalado no computador. Você escolhe o certificado, clica no ponto da página onde quer o selo e salva uma cópia assinada. Também pode assinar sem mostrar o selo.
+O Odisigner PDF é um leitor de PDFs para Windows, macOS e Linux que assina documentos com o certificado digital A1 ICP-Brasil já instalado no computador. Você escolhe o certificado, clica no ponto da página onde quer o selo e salva uma cópia assinada. Também pode assinar sem mostrar o selo. [Conheça o site do Odisigner PDF](https://pedrohenriquepdr.github.io/odisigner-pdf/)
 
 ## Novidades de novembro de 2026
 
