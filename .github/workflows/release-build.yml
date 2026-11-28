@@ -1,5 +1,5 @@
 # Builds the installers for every platform when a version tag is pushed (scripts/release.mjs does that),
-# checks that each packaged app starts, and hands the files to the release script as artifacts.
+# installs each platform's main download, opens a PDF, and hands the files to the release script as artifacts.
 # Nothing is published from here: the maintainer's release script downloads these and creates the release.
 #
 # Signing is automatic once its secrets exist (see SIGNING.md):
@@ -79,15 +79,10 @@ jobs:
       - name: Verify Windows file associations and update handoff
         shell: pwsh
         run: ./scripts/test-windows-installer.ps1
-      - name: Packaged app starts (Windows)
+      - name: Install Setup.exe and open a PDF
         shell: pwsh
-        run: |
-          node scripts/build-certificate-signer.mjs --check release/win-unpacked/resources/certsign/odisigner-certsign.exe
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $p = Start-Process -FilePath "release/win-unpacked/Odisigner PDF.exe" -PassThru
-          Start-Sleep -Seconds 20
-          if ($p.HasExited) { throw "Odisigner PDF exited with code $($p.ExitCode)" }
-          Stop-Process -Id $p.Id -Force
+        timeout-minutes: 10
+        run: ./scripts/test-installed-windows.ps1
       - uses: actions/upload-artifact@v7
         with:
           name: odisigner-pdf-windows
@@ -127,18 +122,22 @@ jobs:
             extra+=(-c.mac.identity="Developer ID Application" -c.mac.hardenedRuntime=true -c.mac.notarize=true -c.extraMetadata.odisignerMacSigned=true)
           fi
           npx electron-builder --mac "${extra[@]}" --publish never
-      - name: Packaged app starts (macOS)
+      - name: Install the universal app from the DMG and open a PDF
         run: |
-          bundle="release/mac-universal/Odisigner PDF.app"
+          mountpoint=$(mktemp -d "$RUNNER_TEMP/odisigner-dmg.XXXXXX")
+          bundle="/Applications/Odisigner PDF.app"
+          test ! -e "$bundle"
+          hdiutil attach release/Odisigner-PDF-mac.dmg -readonly -nobrowse -mountpoint "$mountpoint"
+          trap 'hdiutil detach "$mountpoint"' EXIT
+          sudo ditto "$mountpoint/Odisigner PDF.app" "$bundle"
+          hdiutil detach "$mountpoint"
+          trap - EXIT
           signer="$bundle/Contents/Resources/certsign/odisigner-certsign"
+          lipo -verify_arch x86_64 arm64 "$bundle/Contents/MacOS/Odisigner PDF"
           lipo -verify_arch x86_64 arm64 "$signer"
           node scripts/build-certificate-signer.mjs --check "$signer"
           codesign --verify --deep --verbose=2 "$bundle"
-          "$bundle/Contents/MacOS/Odisigner PDF" > app.log 2>&1 &
-          pid=$!
-          sleep 20
-          if ! kill -0 "$pid"; then cat app.log; exit 1; fi
-          kill "$pid"
+          node scripts/smoke-installed-pdf.mjs "$bundle"
       - uses: actions/upload-artifact@v7
         with:
           name: odisigner-pdf-macos
@@ -163,21 +162,18 @@ jobs:
       - *build
       - name: Package Linux
         run: npx electron-builder --linux AppImage deb --publish never
-      - name: Verify the standalone Debian package
+      - name: Install the Debian package and open a PDF as the runner user
         run: |
-          deb=release/Odisigner-PDF-linux-amd64.deb
-          test "$(dpkg-deb --field "$deb" Package)" = odisigner-pdf
-          test "$(dpkg-deb --field "$deb" Version)" = "$(node --print 'require("./package.json").version')"
-          test "$(dpkg-deb --field "$deb" Architecture)" = amd64
-          desktop=$(dpkg-deb --fsys-tarfile "$deb" | tar -xOf - ./usr/share/applications/odisigner-pdf.desktop)
-          grep -Fx 'Exec="/opt/Odisigner PDF/odisigner-pdf" %U' <<< "$desktop"
-      - name: Packaged app starts (Linux)
-        run: |
-          node scripts/build-certificate-signer.mjs --check release/linux-unpacked/resources/certsign/odisigner-certsign
-          xvfb-run -a release/linux-unpacked/odisigner-pdf --no-sandbox > app.log 2>&1 &
-          sleep 20
-          if ! pgrep -f linux-unpacked/odisigner-pdf > /dev/null; then cat app.log; exit 1; fi
-          pkill -f linux-unpacked/odisigner-pdf
+          sudo apt-get update
+          sudo apt-get install -y ./release/Odisigner-PDF-linux-amd64.deb
+          version=$(node --print 'require("./package.json").version')
+          test "$(dpkg-query -W -f='${Status} ${Version} ${Architecture}' odisigner-pdf)" = "install ok installed $version amd64"
+          # The hosted runner already has ALSA. A clean desktop must get it from the package dependencies.
+          dpkg-query -W -f='${Depends}\n' odisigner-pdf | grep -wE 'libasound2(t64)?'
+          grep -Fx 'Exec="/opt/Odisigner PDF/odisigner-pdf" %U' /usr/share/applications/odisigner-pdf.desktop
+          test "$(id -u)" -ne 0
+          node scripts/build-certificate-signer.mjs --check "/opt/Odisigner PDF/resources/certsign/odisigner-certsign"
+          xvfb-run -a node scripts/smoke-installed-pdf.mjs "/opt/Odisigner PDF"
       - uses: actions/upload-artifact@v7
         with:
           name: odisigner-pdf-linux

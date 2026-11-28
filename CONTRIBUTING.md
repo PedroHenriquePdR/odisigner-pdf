@@ -38,3 +38,5 @@ A manutenção usa squash merge após revisão e verificações de CI nas três 
 ## Publicar versões
 
 O mantenedor responsável parte da `main` atualizada e usa `npm run release`, com a CLI do GitHub autenticada no repositório Odisigner PDF. A rotina cria a versão e a tag, aguarda os três builds, publica os artefatos em conjunto e verifica o resultado. Para retomar depois do build, use `npm run release -- --publish-only`. [Procedimento de lançamento](AGENTS.md) · [Credenciais de assinatura dos instaladores](SIGNING.md)
+
+Após a publicação, a rotina baixa anonimamente o instalador do Windows, o DMG e o pacote Debian pelos links da versão mais recente. Ela compara o tamanho e o SHA-256 de cada download com o arquivo da tag publicada. Para repetir essa conferência, execute `node scripts/check-release.mjs vX.Y.Z --public-downloads`, substituindo `vX.Y.Z` pela tag esperada.
