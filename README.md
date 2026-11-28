@@ -2,6 +2,14 @@
 
 O Odisigner PDF é um leitor de PDFs para Windows, macOS e Linux que assina documentos com o certificado digital A1 ICP-Brasil já instalado no computador. Você escolhe o certificado, clica no ponto da página onde quer o selo e salva uma cópia assinada. Também pode assinar sem mostrar o selo.
 
+## Novidades de novembro de 2026
+
+- **Coassinatura.** Um segundo titular pode usar seu próprio A1 para assinar outra revisão do mesmo PDF. As assinaturas anteriores são preservadas na cópia. [Ver a mudança](https://github.com/PedroHenriquePdR/odisigner-pdf/commit/ac17fbe7218872f632944ea5350bc79db9740efd)
+- **Português do Brasil.** O leitor abre em português e permite trocar para inglês nas configurações. Os modelos de OCR dos dois idiomas acompanham o aplicativo para reconhecer texto sem conexão. [Ver a mudança](https://github.com/PedroHenriquePdR/odisigner-pdf/commit/810a869f3454935c5bbe138d35dbbffdd8f40872)
+- **Selo visível.** Escolha a página e o ponto onde o nome do titular e a data da assinatura devem aparecer. [Ver a mudança](https://github.com/PedroHenriquePdR/odisigner-pdf/commit/bb824e45fc9a6b2059ce8d5bd2aa8724510e1a07)
+
+![Odisigner PDF em português com um acordo de colaboração aberto, duas miniaturas de páginas e um trecho destacado em amarelo.](docs/site-assets/leitor.webp)
+
 ## Downloads
 
 Os instaladores de Windows, macOS e Linux são publicados juntos. Até o primeiro lançamento, você já pode baixar o código-fonte e executar o aplicativo no seu computador. [Consultar lançamentos](https://github.com/PedroHenriquePdR/odisigner-pdf/releases) · [Baixar o código-fonte (.zip)](https://github.com/PedroHenriquePdR/odisigner-pdf/archive/refs/heads/main.zip) · [Como executar](#executar-no-computador)
