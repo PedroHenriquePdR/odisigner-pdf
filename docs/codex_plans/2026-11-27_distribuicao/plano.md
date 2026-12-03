@@ -15,6 +15,8 @@ Publicar juntos no GitHub Releases o pacote Debian `amd64`, o instalador Windows
 
 A CI detectou alertas em `cross-spawn`, `tar` e `minimatch`. A instalação limpa com as versões corrigidas passou na auditoria do npm. O teste de download do `node-gyp` reproduziu uma incompatibilidade com a interface de leitura do `tar` 8. Depois da adaptação, o `node-gyp` instalou os cabeçalhos oficiais do Node 22 e recusou o mesmo arquivo de teste quando seu SHA-256 divergiu. O pós-instalação também passou com `npm ci --omit=dev`. O empacotador gerou o `.deb` amd64 e o assinador desse pacote respondeu ao teste local.
 
+O Xcode 26.6 empacotou o aplicativo universal e interpretou o caminho passado após `-verify_arch` como outra arquitetura. Com o caminho antes da opção, o teste com dois executáveis Mach-O aceitou o binário combinado e recusou cada arquitetura isolada. A CI e o fluxo da tag usam essa ordem. [Execução que identificou a falha no Mac](https://github.com/PedroHenriquePdR/odisigner-pdf/actions/runs/47151258946)
+
 ## Retomada e aceite
 
 - [x] Confirmar a reativação do Actions. Em 3 de dezembro, o GitHub aceitou o disparo na `main` e iniciou os três jobs. Em 27 de novembro, a mesma operação retornava HTTP 422. [Execução após o desbloqueio](https://github.com/PedroHenriquePdR/odisigner-pdf/actions/runs/47148821815)

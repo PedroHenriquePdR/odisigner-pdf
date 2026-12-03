@@ -75,7 +75,7 @@ jobs:
           npx --no-install electron-builder --mac --universal --dir --publish never -c.directories.output="$output"
           bundle="$output/mac-universal/Odisigner PDF.app"
           signer="$bundle/Contents/Resources/certsign/odisigner-certsign"
-          lipo -verify_arch x86_64 arm64 "$signer"
+          lipo "$signer" -verify_arch x86_64 arm64
           node scripts/build-certificate-signer.mjs --check "$signer"
           codesign --verify --deep --verbose=2 "$bundle"
       - name: Browser Edition link shortcuts

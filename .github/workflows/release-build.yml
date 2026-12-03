@@ -133,8 +133,8 @@ jobs:
           hdiutil detach "$mountpoint"
           trap - EXIT
           signer="$bundle/Contents/Resources/certsign/odisigner-certsign"
-          lipo -verify_arch x86_64 arm64 "$bundle/Contents/MacOS/Odisigner PDF"
-          lipo -verify_arch x86_64 arm64 "$signer"
+          lipo "$bundle/Contents/MacOS/Odisigner PDF" -verify_arch x86_64 arm64
+          lipo "$signer" -verify_arch x86_64 arm64
           node scripts/build-certificate-signer.mjs --check "$signer"
           codesign --verify --deep --verbose=2 "$bundle"
           node scripts/smoke-installed-pdf.mjs "$bundle"
