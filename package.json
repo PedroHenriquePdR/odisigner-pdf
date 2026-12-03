@@ -1,7 +1,7 @@
 {
   "name": "odisigner-pdf",
   "private": true,
-  "version": "1.16.2",
+  "version": "1.16.3",
   "type": "module",
   "scripts": {
     "postinstall": "node scripts/prepare-libpdf.mjs && node scripts/prepare-node-gyp.mjs",
