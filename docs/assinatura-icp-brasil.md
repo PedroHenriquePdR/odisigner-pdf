@@ -48,4 +48,4 @@ npm ci
 npm run app
 ```
 
-O assinador nativo é compilado junto com o aplicativo de desenvolvimento. Nesta etapa, o projeto é distribuído pelo código-fonte.
+O assinador nativo é compilado junto com o aplicativo de desenvolvimento. Nos instaladores de Linux, Windows e macOS, ele já acompanha o leitor. [Baixar o Odisigner PDF](../README.md#downloads)

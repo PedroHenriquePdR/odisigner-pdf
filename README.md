@@ -1,6 +1,20 @@
 # Odisigner PDF
 
-O Odisigner PDF é um leitor de PDFs para Windows, macOS e Linux que assina documentos com o certificado digital A1 ICP-Brasil já instalado no computador. Você escolhe o certificado, clica no ponto da página onde quer o selo e salva uma cópia assinada. Também pode assinar sem mostrar o selo. [Conheça o site do Odisigner PDF](https://pedrohenriquepdr.github.io/odisigner-pdf/)
+O Odisigner PDF é um leitor de código aberto para Windows, macOS e Linux. Leia e anote documentos, assine com o certificado A1 ICP-Brasil instalado no computador ou acrescente sua assinatura a um PDF já assinado. [Conheça o site do Odisigner PDF](https://pedrohenriquepdr.github.io/odisigner-pdf/)
+
+## Downloads
+
+Escolha o instalador do seu sistema. Os links acompanham a versão estável mais recente. [Notas da primeira distribuição, versão 1.16.3](https://github.com/PedroHenriquePdR/odisigner-pdf/releases/tag/v1.16.3)
+
+| Sistema | Instalador | Como instalar |
+| --- | --- | --- |
+| Windows de 64 bits (x64) | [Baixar para Windows (.exe)](https://github.com/PedroHenriquePdR/odisigner-pdf/releases/latest/download/Odisigner-PDF-Setup.exe) | Abra o instalador e siga o assistente. O aplicativo fica disponível no menu Iniciar. |
+| macOS (Intel e Apple Silicon) | [Baixar para macOS (.dmg)](https://github.com/PedroHenriquePdR/odisigner-pdf/releases/latest/download/Odisigner-PDF-mac.dmg) | Abra o DMG, arraste **Odisigner PDF** para **Aplicativos** e abra a cópia instalada. |
+| Debian ou Ubuntu de 64 bits (amd64) | [Baixar para Linux (.deb)](https://github.com/PedroHenriquePdR/odisigner-pdf/releases/latest/download/Odisigner-PDF-linux-amd64.deb) | Na pasta do download, execute `sudo apt install ./Odisigner-PDF-linux-amd64.deb`. Use o mesmo comando para atualizar. |
+
+Na primeira abertura, o Windows pode exibir um aviso de editor desconhecido, e o macOS pode pedir confirmação sobre o desenvolvedor. Confira a origem do arquivo na página de lançamentos do projeto. Ela também contém a edição portátil para Windows e o AppImage para Linux. [Lançamentos oficiais](https://github.com/PedroHenriquePdR/odisigner-pdf/releases/latest) · [Orientações da Apple para a primeira abertura](https://support.apple.com/pt-br/102445)
+
+Para começar, abra o Odisigner PDF e clique em **Abrir um PDF**. Quem prefere executar pelo código-fonte também pode baixar o projeto em ZIP. [Baixar o código-fonte (.zip)](https://github.com/PedroHenriquePdR/odisigner-pdf/archive/refs/heads/main.zip) · [Executar pelo código-fonte](#executar-no-computador)
 
 ## Novidades de novembro de 2026
 
@@ -9,21 +23,6 @@ O Odisigner PDF é um leitor de PDFs para Windows, macOS e Linux que assina docu
 - **Selo visível.** Escolha a página e o ponto onde o nome do titular e a data da assinatura devem aparecer. [Ver a mudança](https://github.com/PedroHenriquePdR/odisigner-pdf/commit/bb824e45fc9a6b2059ce8d5bd2aa8724510e1a07)
 
 ![Odisigner PDF em português com um acordo de colaboração aberto, duas miniaturas de páginas e um trecho destacado em amarelo.](docs/site-assets/leitor.webp)
-
-## Downloads
-
-Os instaladores de Windows, macOS e Linux são publicados juntos. Até o primeiro lançamento, você já pode baixar o código-fonte e executar o aplicativo no seu computador. [Consultar lançamentos](https://github.com/PedroHenriquePdR/odisigner-pdf/releases) · [Baixar o código-fonte (.zip)](https://github.com/PedroHenriquePdR/odisigner-pdf/archive/refs/heads/main.zip) · [Como executar](#executar-no-computador)
-
-<details>
-<summary>Ver links dos instaladores (ativos a partir do primeiro lançamento)</summary>
-
-| Sistema | Download da versão mais recente |
-| --- | --- |
-| Windows de 64 bits (x64) | [Odisigner-PDF-Setup.exe](https://github.com/PedroHenriquePdR/odisigner-pdf/releases/latest/download/Odisigner-PDF-Setup.exe) |
-| macOS (Intel e Apple Silicon) | [Odisigner-PDF-mac.dmg](https://github.com/PedroHenriquePdR/odisigner-pdf/releases/latest/download/Odisigner-PDF-mac.dmg) |
-| Linux (Debian ou Ubuntu, amd64) | [Odisigner-PDF-linux-amd64.deb](https://github.com/PedroHenriquePdR/odisigner-pdf/releases/latest/download/Odisigner-PDF-linux-amd64.deb) |
-
-</details>
 
 ## Como nasceu
 

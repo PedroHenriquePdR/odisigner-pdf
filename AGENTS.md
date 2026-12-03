@@ -21,7 +21,7 @@ Abra um pull request quando solicitado, com uma mudança por pedido. Use um tít
 
 ## Atualizações
 
-| Instalação | Quando houver releases do Odisigner PDF |
+| Instalação | Como atualizar o Odisigner PDF |
 | --- | --- |
 | Windows, instalador | O electron-updater usa `latest.yml`. |
 | Windows, portátil | Baixe a nova cópia pela página de releases. |
@@ -29,4 +29,4 @@ Abra um pull request quando solicitado, com uma mudança por pedido. Use um tít
 | Linux, AppImage | O electron-updater usa `latest-linux.yml`. |
 | Linux, Debian | Atualização manual com o novo pacote. O projeto não configura um repositório APT. |
 
-Os arquivos futuros serão publicados no mesmo repositório que o código. [Releases do Odisigner PDF](https://github.com/PedroHenriquePdR/odisigner-pdf/releases) · [Assinatura dos instaladores](SIGNING.md)
+Os arquivos de cada versão são publicados no mesmo repositório que o código. [Releases do Odisigner PDF](https://github.com/PedroHenriquePdR/odisigner-pdf/releases) · [Assinatura dos instaladores](SIGNING.md)

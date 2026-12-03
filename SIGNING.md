@@ -14,4 +14,4 @@ Para assinar com Azure Trusted Signing, configure uma conta com validação de i
 
 ## Linux
 
-O pacote Debian tem identidade própria e atualização manual. Nesta etapa o projeto distribui o código-fonte e não opera um repositório APT. Os arquivos de chave pública históricos do Folio só fazem parte do histórico do código. O pacote Odisigner PDF não os distribui nem cadastra uma fonte de pacotes.
+O pacote Debian tem identidade própria. Para atualizar, instale o novo `.deb` publicado no GitHub Releases. O projeto não opera um repositório APT. Os arquivos de chave pública históricos do Folio só fazem parte do histórico do código. O pacote Odisigner PDF não os distribui nem cadastra uma fonte de pacotes. [Downloads e instruções de instalação](README.md#downloads)

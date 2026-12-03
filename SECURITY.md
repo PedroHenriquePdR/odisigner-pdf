@@ -4,7 +4,7 @@
 
 Use o formulário privado de segurança do próprio repositório. Informe a versão ou o commit, o sistema operacional, o impacto e os passos para reproduzir com um documento de exemplo que possa compartilhar. A página **About Odisigner PDF** mostra a versão. [Relato privado no GitHub](https://github.com/PedroHenriquePdR/odisigner-pdf/security/advisories/new)
 
-Nesta fase as correções chegam pela branch `main`. Para aplicar uma correção em um checkout limpo, atualize o código e as dependências e execute novamente o aplicativo. [Executar pelo código-fonte](README.md#executar-no-computador)
+As versões com correções são publicadas no GitHub Releases. Quem instalou o pacote Debian, usa o Windows portátil ou recebeu um aviso de atualização manual no Mac deve baixar a nova versão. Quem compila a branch `main` pode atualizar o código e as dependências em um checkout limpo. [Downloads e instruções de instalação](README.md#downloads) · [Executar pelo código-fonte](README.md#executar-no-computador)
 
 ## Abrir documentos
 
@@ -26,4 +26,4 @@ O processo principal controla a comunicação com o provedor escolhido. O acesso
 
 ## Distribuição
 
-A página de releases pertence a este repositório. A primeira distribuição é pelo código-fonte. O workflow verifica os arquivos de atualização e suporta credenciais próprias de assinatura para Windows e macOS. O pacote Debian não configura uma fonte APT. [Detalhes sobre a assinatura de instaladores](SIGNING.md)
+Os instaladores e arquivos de atualização são publicados juntos na página de releases deste repositório. O fluxo de publicação confere a versão e os downloads públicos e aceita credenciais próprias de assinatura para Windows e macOS. O pacote Debian é atualizado manualmente. [Releases do projeto](https://github.com/PedroHenriquePdR/odisigner-pdf/releases) · [Detalhes sobre a assinatura de instaladores](SIGNING.md)
