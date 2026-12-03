@@ -36,6 +36,10 @@ O Odisigner PDF adapta a leitura de referências cruzadas da LibPDF 0.5.3 para a
 
 O documento de demonstração em `public/sample.pdf` foi escrito para o Folio e adaptado para o Odisigner PDF sob a mesma licença MIT.
 
+## Site do projeto
+
+O site usa o CSS do Bootstrap 6.0.0-alpha.2 e uma seleção de glifos do Bootstrap Icons 1.13.2, ambos com licença MIT. A fonte DM Sans tem licença SIL Open Font License. O site serve esses arquivos junto com a página. [Licença do Bootstrap](docs/site-assets/bootstrap-license.txt) · [Licença do Bootstrap Icons](docs/site-assets/bootstrap-icons-license.txt) · [Licença da DM Sans](docs/site-assets/dm-sans-license.txt)
+
 ## remark-math and rehype-katex
 
 (The MIT License)

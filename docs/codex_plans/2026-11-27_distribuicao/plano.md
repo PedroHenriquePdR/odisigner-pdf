@@ -24,4 +24,4 @@ O Xcode 26.6 empacotou o aplicativo universal e interpretou o caminho passado ap
 - [x] O comando `npm run release` em um checkout limpo gerou a tag `v1.16.3` e publicou os arquivos de todos os sistemas juntos. [Odisigner PDF 1.16.3](https://github.com/PedroHenriquePdR/odisigner-pdf/releases/tag/v1.16.3)
 - [x] Os três jobs instalaram a respectiva distribuição e abriram um PDF externo. O job do Mac conferiu as duas arquiteturas. O publicador conferiu os arquivos de atualização e comparou os tamanhos e SHA-256 dos três downloads anônimos com os da tag. [Compilação e testes dos instaladores](https://github.com/PedroHenriquePdR/odisigner-pdf/actions/runs/47156808251)
 - [x] Integrar ao README os links permanentes e as instruções de instalação, com referências nos guias de segurança e assinatura.
-- [ ] Conferir os links a partir da página pública do repositório.
+- [x] Os três links do README renderizado pelo GitHub responderam sem autenticação com HTTP 200 e com os tamanhos publicados na tag. [Downloads na página do repositório](https://github.com/PedroHenriquePdR/odisigner-pdf#downloads)
