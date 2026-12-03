@@ -4,7 +4,7 @@
   "version": "1.16.2",
   "type": "module",
   "scripts": {
-    "postinstall": "node scripts/prepare-libpdf.mjs",
+    "postinstall": "node scripts/prepare-libpdf.mjs && node scripts/prepare-node-gyp.mjs",
     "assets": "node scripts/copy-pdfjs-assets.mjs && node scripts/copy-ocr-assets.mjs",
     "predev": "npm run assets",
     "prebuild": "node scripts/prepare-libpdf.mjs && npm run assets",
@@ -255,6 +255,8 @@
   },
   "desktopName": "odisigner-pdf.desktop",
   "overrides": {
-    "katex": "$katex"
+    "katex": "$katex",
+    "minimatch@>=7 <11": "11.0.10",
+    "tar@^7": "8.1.0"
   }
 }

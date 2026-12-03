@@ -11,10 +11,14 @@ Publicar juntos no GitHub Releases o pacote Debian `amd64`, o instalador Windows
 - [x] Incluir no publicador a verificação da tag mais recente e do conteúdo completo dos três downloads sem autenticação. Os testes cobrem tag anterior, arquivo inacessível e arquivo com o mesmo tamanho e bytes diferentes.
 - [x] Preparar as instruções de instalação e os links permanentes para aplicar depois da publicação.
 
+## Dependências do empacotamento em 3 de dezembro
+
+A CI detectou alertas em `cross-spawn`, `tar` e `minimatch`. A instalação limpa com as versões corrigidas passou na auditoria do npm. O teste de download do `node-gyp` reproduziu uma incompatibilidade com a interface de leitura do `tar` 8. Depois da adaptação, o `node-gyp` instalou os cabeçalhos oficiais do Node 22 e recusou o mesmo arquivo de teste quando seu SHA-256 divergiu. O pós-instalação também passou com `npm ci --omit=dev`. O empacotador gerou o `.deb` amd64 e o assinador desse pacote respondeu ao teste local.
+
 ## Retomada e aceite
 
-- [ ] Restabelecer o Actions da conta proprietária. Em 27 de novembro, o GitHub recusou os disparos da CI na `main` e na candidata `ci/instaladores-odisigner` com HTTP 422 e a mensagem “Actions has been disabled for this user”. O repositório tem a opção habilitada.
-- [ ] Executar a CI da candidata e conferir os três sistemas. Após integrar a preparação à `main`, confirmar que a CI passou para essa revisão.
-- [ ] Em uma cópia limpa e atualizada da `main`, executar `npm run release`. Partindo de `1.16.1`, a tag prevista é `v1.16.2`. Se um job falhar por causa transitória, repetir os jobs da execução original da tag e retomar com `npm run release -- --publish-only`. Uma correção de código exige nova versão e nova tag.
-- [ ] Conferir os resultados dos testes nativos de instalação em Windows e macOS e do pacote Debian no job da tag. Repetir a verificação pública, se necessário, com `node scripts/check-release.mjs v1.16.2 --public-downloads`, usando a tag efetiva.
+- [x] Confirmar a reativação do Actions. Em 3 de dezembro, o GitHub aceitou o disparo na `main` e iniciou os três jobs. Em 27 de novembro, a mesma operação retornava HTTP 422. [Execução após o desbloqueio](https://github.com/PedroHenriquePdR/odisigner-pdf/actions/runs/47148821815)
+- [ ] Conferir a CI nas três plataformas com a preparação já integrada à `main`. A primeira execução parou na auditoria do npm nos três sistemas. Atualizar as dependências de compilação afetadas e conferir o empacotamento com elas.
+- [ ] Em uma cópia limpa e atualizada da `main`, executar `npm run release`. A tag `v1.16.2`, criada durante o bloqueio, ficou sem execução de compilação e antecede a integração dos testes de instalação. A próxima versão prevista é `v1.16.3`. Se um job falhar por causa transitória, repetir os jobs da execução original da tag e retomar com `npm run release -- --publish-only`. Uma correção de código exige nova versão e nova tag.
+- [ ] Conferir os resultados dos testes nativos de instalação em Windows e macOS e do pacote Debian no job da tag. Verificar os três links com `node scripts/check-release.mjs <tag> --public-downloads`, usando a tag publicada.
 - [ ] Com os três downloads confirmados, integrar o texto de instalação ao README e aos guias de segurança e assinatura. Conferir os links a partir do README público.

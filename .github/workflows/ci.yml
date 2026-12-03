@@ -29,6 +29,9 @@ jobs:
           go-version-file: native/certsign/go.mod
           cache-dependency-path: native/certsign/go.sum
       - run: npm ci
+      - name: Verify the native packager can download and verify Node headers
+        shell: bash
+        run: npx --no-install node-gyp install --target="$(node -p 'process.versions.node')" --devdir="$RUNNER_TEMP/odisigner-gyp-headers"
       - name: Install tools for the isolated NSS test database
         if: runner.os == 'Linux'
         run: |
